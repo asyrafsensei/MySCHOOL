@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>HSE MySCHOOL PPKI SMK Selinsing</title>
+<style>
+:root{--bg:#f4f7f5;--card:#fff;--ink:#16303a;--mut:#5d7078;--line:#d5dfdb;--ok:#1f7a5c;--okbg:#e2f3ec;--no:#b4432f;--nobg:#fbe7e2;--ac:#16303a}
+@media (prefers-color-scheme:dark){:root{--bg:#10191d;--card:#18252a;--ink:#e6efec;--mut:#9bb0b6;--line:#2c3f46;--ok:#5fcfa3;--okbg:#17372d;--no:#f0937f;--nobg:#3d211b;--ac:#e6efec}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+main{max-width:640px;margin:0 auto;padding:16px 14px 60px}
+h1{font-size:21px;margin:4px 0 2px}h2{font-size:17px;margin:0 0 10px}
+.sub{color:var(--mut);font-size:14px;margin:0 0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+label{font-size:14px;color:var(--mut);display:block;margin:10px 0 4px}
+input,select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;width:100%}
+input.pin{font-size:20px;letter-spacing:4px}
+button{font:inherit;cursor:pointer}
+.btn{width:100%;margin-top:12px;padding:12px;border:0;border-radius:8px;background:var(--ac);color:var(--bg);font-weight:700;min-height:46px}
+.btn:disabled{opacity:.5}
+.btn2{padding:8px 12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;min-height:40px}
+.btn2.no{border-color:var(--no);color:var(--no)}
+.err{color:var(--no);font-size:14px;min-height:20px;margin:8px 0 0}
+nav{display:flex;gap:6px;margin:12px 0;overflow-x:auto}
+nav button{flex:1;white-space:nowrap;padding:10px 12px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;font-size:15px}
+nav button[aria-selected=true]{background:var(--ac);color:var(--bg);border-color:var(--ac)}
+.who{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;color:var(--mut)}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.row:first-of-type{border-top:0}
+.row .nm{flex:1 1 180px}.row small{display:block;color:var(--mut)}
+.row .act{display:flex;gap:6px}
+.badge{font-size:12px;padding:2px 8px;border-radius:99px;background:var(--okbg);color:var(--ok)}
+.badge.w{background:var(--nobg);color:var(--no)}
+.kod{font:700 24px/1.4 ui-monospace,Menlo,monospace;letter-spacing:3px;text-align:center;background:var(--bg);border:1px dashed var(--line);border-radius:8px;padding:10px;margin:8px 0}
+.sg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.sg div{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;text-align:center}
+.sg b{display:block;font-size:22px}.sg span{font-size:12px;color:var(--mut)}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ac);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9}
+.toast.on{opacity:1}
+[hidden]{display:none!important}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #e0a100;outline-offset:2px}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+// ====== SETEMPAT: tampal anon / publishable key di bawah (kunci ini selamat berada dalam halaman) ======
+var SUPABASE_URL = "https://jengewjfnkenrmchtqkw.supabase.co";
+var SUPABASE_KEY = "sb_publishable_dBB3mIdFPmvG3NGG85dI3Q_OCA5BdO9";
+// ======================================================================================================
+
+var sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+var app = document.getElementById("app"), ME = null, TAB = "dashboard";
+
+function el(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
+function toast(t) { var e = document.getElementById("toast"); e.textContent = t; e.classList.add("on"); setTimeout(function () { e.classList.remove("on"); }, 2200); }
+function fmt(d) { return new Date(d).toLocaleString("ms-MY", { dateStyle: "medium", timeStyle: "short" }); }
+
+async function fn(body) {
+  var r = await sb.functions.invoke("pin-auth", { body: body });
+  if (r.error) {
+    var m = "Ralat sambungan. Cuba lagi.";
+    try { var j = await r.error.context.json(); if (j && j.ralat) m = j.ralat; } catch (e) {}
+    throw new Error(m);
+  }
+  return r.data;
+}
+
+async function mula() {
+  if (SUPABASE_KEY.indexOf("TAMPAL") === 0) {
+    app.appendChild(el("p", "err", "Kunci Supabase belum dimasukkan dalam fail index.html."));
+    return;
+  }
+  var s = await sb.auth.getSession();
+  if (s.data.session && (await loadMe())) renderApp(); else showLogin();
+}
+
+async function loadMe() {
+  var r = await sb.from("senarai_staf").select("*").eq("saya", true).maybeSingle();
+  ME = r.data || null;
+  return ME;
+}
+
+// ================= LOG MASUK =================
+async function showLogin(idx) {
+  app.innerHTML = "";
+  app.appendChild(el("h1", null, "HSE MySCHOOL"));
+  app.appendChild(el("p", "sub", "PPKI SMK Selinsing"));
+  var card = el("div", "card"); app.appendChild(card);
+  var senarai;
+  try { senarai = (await fn({ tindakan: "senarai" })).staf; }
+  catch (e) { card.appendChild(el("p", "err", e.message)); return; }
+  if (!senarai.length) { card.appendChild(el("p", "sub", "Belum ada staf. Admin perlu dicipta dahulu.")); return; }
+  idx = idx || 0; var u = senarai[idx];
+  var lbl = el("label", null, "Siapa anda?"), sel = el("select"); lbl.setAttribute("for", "l_u"); sel.id = "l_u";
+  senarai.forEach(function (x, i) { var o = el("option", null, x.nama); o.value = i; if (i === idx) o.selected = true; sel.appendChild(o); });
+  sel.onchange = function () { showLogin(+sel.value); };
+  card.appendChild(lbl); card.appendChild(sel);
+  var kod, p1, p2;
+  function pin(id, t) { var l = el("label", null, t), i = el("input", "pin"); l.setAttribute("for", id); i.id = id; i.type = "password"; i.inputMode = "numeric"; i.maxLength = 6; i.autocomplete = "off"; card.appendChild(l); card.appendChild(i); return i; }
+  if (u.ada_pin) { p1 = pin("l_p", "PIN"); }
+  else {
+    card.appendChild(el("p", "sub", "PIN belum dicipta. Masukkan kod aktivasi daripada Admin dan cipta PIN 6 digit anda."));
+    var kl = el("label", null, "Kod aktivasi"); kl.setAttribute("for", "l_k"); kod = el("input"); kod.id = "l_k"; kod.autocomplete = "off"; kod.style.textTransform = "uppercase";
+    card.appendChild(kl); card.appendChild(kod);
+    p1 = pin("l_p", "Cipta PIN (6 digit)"); p2 = pin("l_p2", "Sahkan PIN");
+  }
+  var msg = el("p", "err"); msg.setAttribute("role", "alert"); card.appendChild(msg);
+  var go = el("button", "btn", u.ada_pin ? "Masuk" : "Simpan PIN dan masuk"); card.appendChild(go);
+  go.onclick = async function () {
+    var v = p1.value.trim(); msg.textContent = "";
+    if (!/^\d{6}$/.test(v)) { msg.textContent = "PIN mestilah 6 digit angka."; return; }
+    if (!u.ada_pin && v !== p2.value.trim()) { msg.textContent = "PIN tidak sepadan."; return; }
+    go.disabled = true;
+    try {
+      var r = u.ada_pin ? await fn({ tindakan: "masuk", staf_id: u.id, pin: v })
+                        : await fn({ tindakan: "daftar", staf_id: u.id, kod: kod.value.trim(), pin: v });
+      await sb.auth.setSession({ access_token: r.access_token, refresh_token: r.refresh_token });
+      if (await loadMe()) { TAB = "dashboard"; renderApp(); } else { msg.textContent = "Akaun tidak aktif."; go.disabled = false; }
+    } catch (e) { msg.textContent = e.message; go.disabled = false; p1.value = ""; }
+  };
+}
+
+// ================= APLIKASI =================
+function renderApp() {
+  app.innerHTML = "";
+  app.appendChild(el("h1", null, "HSE MySCHOOL"));
+  var w = el("div", "who"), t = el("span", null, "Masuk sebagai " + ME.nama + (ME.peranan === "admin" ? "" : " (" + (ME.peranan === "guru" ? "Guru" : "PPM") + ")"));
+  var out = el("button", "btn2", "Keluar"); out.onclick = async function () { await sb.auth.signOut(); ME = null; showLogin(); };
+  w.appendChild(t); w.appendChild(out); app.appendChild(w);
+  var tabs = [["dashboard", "Dashboard"]]; if (ME.peranan === "admin") tabs.push(["staf", "Staf"]);
+  var nav = el("nav"); app.appendChild(nav);
+  var body = el("div"); app.appendChild(body);
+  tabs.forEach(function (x) {
+    var b = el("button", null, x[1]); b.setAttribute("aria-selected", TAB === x[0]);
+    b.onclick = function () { TAB = x[0]; renderApp(); }; nav.appendChild(b);
+  });
+  if (TAB === "staf" && ME.peranan === "admin") tabStaf(body); else tabDashboard(body);
+}
+
+async function kira(jadual, tapis) {
+  var q = sb.from(jadual).select("id", { count: "exact", head: true });
+  if (tapis) q = q.eq(tapis[0], tapis[1]);
+  var r = await q; return r.count == null ? "-" : r.count;
+}
+
+async function tabDashboard(box) {
+  var c = el("div", "card"); box.appendChild(c);
+  c.appendChild(el("h2", null, "Sambungan berjaya"));
+  c.appendChild(el("p", "sub", "Log masuk PIN dan peraturan akses berfungsi. Modul retan harian dan kokurikulum menyusul."));
+  var sg = el("div", "sg"); c.appendChild(sg);
+  var items = [["Murid aktif", await kira("murid", ["aktif", true])], ["Kelas", await kira("kelas")], ["Unit koko", await kira("unit_koko")]];
+  items.forEach(function (x) { var d = el("div"); d.appendChild(el("b", null, String(x[1]))); d.appendChild(el("span", null, x[0])); sg.appendChild(d); });
+}
+
+// ================= URUS STAF (ADMIN) =================
+async function tabStaf(box) {
+  var add = el("div", "card"); box.appendChild(add);
+  add.appendChild(el("h2", null, "Tambah guru atau PPM"));
+  var nl = el("label", null, "Nama sebenar"); nl.setAttribute("for", "s_n"); var ni = el("input"); ni.id = "s_n";
+  var pl = el("label", null, "Peranan"); pl.setAttribute("for", "s_p"); var ps = el("select"); ps.id = "s_p";
+  [["guru", "Guru"], ["ppm", "PPM"]].forEach(function (x) { var o = el("option", null, x[1]); o.value = x[0]; ps.appendChild(o); });
+  var ab = el("button", "btn", "Tambah dan jana kod aktivasi");
+  add.appendChild(nl); add.appendChild(ni); add.appendChild(pl); add.appendChild(ps); add.appendChild(ab);
+  var kodBox = el("div"); box.appendChild(kodBox);
+  var list = el("div", "card"); box.appendChild(list);
+
+  function tunjukKod(nama, r) {
+    kodBox.innerHTML = "";
+    var c = el("div", "card"); c.appendChild(el("h2", null, "Kod aktivasi: " + nama));
+    c.appendChild(el("div", "kod", r.kod));
+    c.appendChild(el("p", "sub", "Sah sehingga " + fmt(r.tamat) + ". Kod ini hanya dipaparkan sekali. Hantar kepada guru secara peribadi."));
+    var teks = "Kod aktivasi HSE MySCHOOL anda: " + r.kod + " (sah 48 jam). Buka pautan sistem, pilih nama anda, masukkan kod dan cipta PIN 6 digit.";
+    var cp = el("button", "btn2", "Salin mesej"); cp.onclick = function () { navigator.clipboard.writeText(teks).then(function () { toast("Mesej disalin"); }, function () { toast("Tidak dapat salin"); }); };
+    c.appendChild(cp); kodBox.appendChild(c); kodBox.scrollIntoView({ behavior: "smooth" });
+  }
+
+  async function muat() {
+    list.innerHTML = ""; list.appendChild(el("h2", null, "Senarai staf"));
+    var r = await sb.from("staf").select("id,nama,peranan,aktif,auth_id,kod_tamat,kunci_hingga,dinyahaktif").order("nama");
+    if (r.error) { list.appendChild(el("p", "err", "Tidak dapat memuatkan senarai.")); return; }
+    var aktif = r.data.filter(function (s) { return s.aktif; }), padam = r.data.filter(function (s) { return !s.aktif; });
+    aktif.forEach(function (s) {
+      var row = el("div", "row"), nm = el("div", "nm"); nm.appendChild(document.createTextNode(s.nama));
+      var st = el("small"), b = el("span", s.auth_id ? "badge" : "badge w", s.auth_id ? "Ada PIN" : (s.kod_tamat && new Date(s.kod_tamat) > new Date() ? "Menunggu aktivasi" : "Belum cipta PIN"));
+      st.appendChild(document.createTextNode(({ admin: "Admin", guru: "Guru", ppm: "PPM" })[s.peranan] + " "));
+      st.appendChild(b); nm.appendChild(st); row.appendChild(nm);
+      if (s.peranan !== "admin") {
+        var act = el("div", "act"), k = el("button", "btn2", s.auth_id ? "Set semula PIN" : "Jana kod"), p = el("button", "btn2 no", "PADAM"), n = 0;
+        k.onclick = async function () {
+          if (s.auth_id && !confirm("Set semula PIN " + s.nama + "? PIN lama tidak lagi boleh digunakan.")) return;
+          k.disabled = true;
+          try { tunjukKod(s.nama, await fn({ tindakan: "kod", staf_id: s.id })); muat(); } catch (e) { toast(e.message); k.disabled = false; }
+        };
+        p.onclick = async function () {
+          if (!n) { n = 1; p.textContent = "Pasti? Ketik lagi"; setTimeout(function () { n = 0; p.textContent = "PADAM"; }, 4000); return; }
+          p.disabled = true;
+          try { await fn({ tindakan: "padam", staf_id: s.id }); toast(s.nama + " telah dipadam. Rekod lama kekal."); muat(); } catch (e) { toast(e.message); p.disabled = false; }
+        };
+        act.appendChild(k); act.appendChild(p); row.appendChild(act);
+      }
+      list.appendChild(row);
+    });
+    if (padam.length) {
+      list.appendChild(el("h2", null, "Telah dipadam")).style.marginTop = "16px";
+      padam.forEach(function (s) { var row = el("div", "row"), nm = el("div", "nm", s.nama), sm = el("small", null, "Dipadam " + (s.dinyahaktif ? fmt(s.dinyahaktif) : "")); nm.appendChild(sm); row.appendChild(nm); list.appendChild(row); });
+    }
+  }
+  ab.onclick = async function () {
+    var nama = ni.value.trim(); if (nama.length < 3) { toast("Masukkan nama sebenar"); return; }
+    ab.disabled = true;
+    var r = await sb.from("staf").insert({ nama: nama, peranan: ps.value }).select().single();
+    if (r.error) { toast("Gagal menambah staf"); ab.disabled = false; return; }
+    try { tunjukKod(nama, await fn({ tindakan: "kod", staf_id: r.data.id })); } catch (e) { toast(e.message); }
+    ni.value = ""; ab.disabled = false; muat();
+  };
+  muat();
+}
+
+mula();
+</script>
+</body>
+</html>
