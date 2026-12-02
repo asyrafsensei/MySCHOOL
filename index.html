@@ -48,6 +48,8 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
+window.addEventListener("error", function (e) { var p = document.createElement("p"); p.className = "err"; p.textContent = "Ralat skrip: " + e.message; document.body.insertBefore(p, document.body.firstChild); });
+window.addEventListener("unhandledrejection", function (e) { var p = document.createElement("p"); p.className = "err"; p.textContent = "Ralat: " + ((e.reason && e.reason.message) || e.reason); document.body.insertBefore(p, document.body.firstChild); });
 // ====== SETEMPAT: tampal anon / publishable key di bawah (kunci ini selamat berada dalam halaman) ======
 var SUPABASE_URL = "https://jengewjfnkenrmchtqkw.supabase.co";
 var SUPABASE_KEY = "sb_publishable_dBB3mIdFPmvG3NGG85dI3Q_OCA5BdO9";
@@ -96,7 +98,7 @@ async function loadMe() {
 async function showLogin(idx) {
   app.innerHTML = "";
   app.appendChild(el("h1", null, "HSE MySCHOOL"));
-  app.appendChild(el("p", "sub", "PPKI SMK Selinsing"));
+  app.appendChild(el("p", "sub", "PPKI SMK Selinsing · Versi 3"));
   var card = el("div", "card"); app.appendChild(card);
   var senarai;
   card.appendChild(el("p", "sub", "Memuatkan senarai..."));
