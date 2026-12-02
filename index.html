@@ -61,10 +61,17 @@ function toast(t) { var e = document.getElementById("toast"); e.textContent = t;
 function fmt(d) { return new Date(d).toLocaleString("ms-MY", { dateStyle: "medium", timeStyle: "short" }); }
 
 async function fn(body) {
-  var r = await sb.functions.invoke("pin-auth", { body: body });
+  var r = await Promise.race([
+    sb.functions.invoke("pin-auth", { body: body }),
+    new Promise(function (res) { setTimeout(function () { res({ error: { timeout: true } }); }, 15000); })
+  ]);
   if (r.error) {
     var m = "Ralat sambungan. Cuba lagi.";
-    try { var j = await r.error.context.json(); if (j && j.ralat) m = j.ralat; } catch (e) {}
+    if (r.error.timeout) m = "Sambungan terlalu lambat, atau fungsi pin-auth belum aktif. Segarkan halaman dan cuba lagi.";
+    else try {
+      var st = r.error.context && r.error.context.status, j = await r.error.context.json();
+      m = (j && j.ralat) ? j.ralat : "Ralat pelayan (kod " + st + "): " + ((j && (j.message || j.msg || j.error)) || "tidak diketahui");
+    } catch (e) {}
     throw new Error(m);
   }
   return r.data;
@@ -92,8 +99,10 @@ async function showLogin(idx) {
   app.appendChild(el("p", "sub", "PPKI SMK Selinsing"));
   var card = el("div", "card"); app.appendChild(card);
   var senarai;
+  card.appendChild(el("p", "sub", "Memuatkan senarai..."));
   try { senarai = (await fn({ tindakan: "senarai" })).staf; }
-  catch (e) { card.appendChild(el("p", "err", e.message)); return; }
+  catch (e) { card.innerHTML = ""; card.appendChild(el("p", "err", e.message)); return; }
+  card.innerHTML = "";
   if (!senarai.length) { card.appendChild(el("p", "sub", "Belum ada staf. Admin perlu dicipta dahulu.")); return; }
   idx = idx || 0; var u = senarai[idx];
   var lbl = el("label", null, "Siapa anda?"), sel = el("select"); lbl.setAttribute("for", "l_u"); sel.id = "l_u";
