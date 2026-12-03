@@ -98,14 +98,19 @@ async function loadMe() {
 async function showLogin(idx) {
   app.innerHTML = "";
   app.appendChild(el("h1", null, "HSE MySCHOOL"));
-  app.appendChild(el("p", "sub", "PPKI SMK Selinsing · Versi 3"));
+  app.appendChild(el("p", "sub", "PPKI SMK Selinsing · Versi 5"));
   var card = el("div", "card"); app.appendChild(card);
   var senarai;
   card.appendChild(el("p", "sub", "Memuatkan senarai..."));
-  try { senarai = (await fn({ tindakan: "senarai" })).staf; }
+  var d;
+  try { d = await fn({ tindakan: "senarai" }); senarai = d && d.staf; }
   catch (e) { card.innerHTML = ""; card.appendChild(el("p", "err", e.message)); return; }
   card.innerHTML = "";
-  if (!senarai.length) { card.appendChild(el("p", "sub", "Belum ada staf. Admin perlu dicipta dahulu.")); return; }
+  if (!Array.isArray(senarai)) {
+    card.appendChild(el("p", "err", "Jawapan fungsi pin-auth tidak dijangka: " + JSON.stringify(d).slice(0, 150) + ". Pastikan kod pin-auth yang betul telah ditampal dan dideploy."));
+    return;
+  }
+  if (!senarai.length) { card.appendChild(el("p", "sub", "Belum ada staf aktif.")); tambahDaftar(card, d); return; }
   idx = idx || 0; var u = senarai[idx];
   var lbl = el("label", null, "Siapa anda?"), sel = el("select"); lbl.setAttribute("for", "l_u"); sel.id = "l_u";
   senarai.forEach(function (x, i) { var o = el("option", null, x.nama); o.value = i; if (i === idx) o.selected = true; sel.appendChild(o); });
@@ -122,6 +127,7 @@ async function showLogin(idx) {
   }
   var msg = el("p", "err"); msg.setAttribute("role", "alert"); card.appendChild(msg);
   var go = el("button", "btn", u.ada_pin ? "Masuk" : "Simpan PIN dan masuk"); card.appendChild(go);
+  tambahDaftar(card, d);
   go.onclick = async function () {
     var v = p1.value.trim(); msg.textContent = "";
     if (!/^\d{6}$/.test(v)) { msg.textContent = "PIN mestilah 6 digit angka."; return; }
@@ -133,6 +139,44 @@ async function showLogin(idx) {
       await sb.auth.setSession({ access_token: r.access_token, refresh_token: r.refresh_token });
       if (await loadMe()) { TAB = "dashboard"; renderApp(); } else { msg.textContent = "Akaun tidak aktif."; go.disabled = false; }
     } catch (e) { msg.textContent = e.message; go.disabled = false; p1.value = ""; }
+  };
+}
+
+function tambahDaftar(card, d) {
+  if (!d || !d.daftar_dibuka) return;
+  var b = el("button", "btn2", "Belum ada akaun? Daftar sebagai guru atau PPM");
+  b.style.cssText = "width:100%;margin-top:14px"; b.onclick = showDaftar; card.appendChild(b);
+}
+
+function showDaftar() {
+  app.innerHTML = "";
+  app.appendChild(el("h1", null, "Daftar akaun"));
+  app.appendChild(el("p", "sub", "Permohonan disahkan oleh Admin sebelum anda boleh masuk."));
+  var card = el("div", "card"); app.appendChild(card);
+  function f(id, t, type, cls) { var l = el("label", null, t), i = el("input", cls || ""); l.setAttribute("for", id); i.id = id; i.type = type || "text"; i.autocomplete = "off"; card.appendChild(l); card.appendChild(i); return i; }
+  var nama = f("d_n", "Nama sebenar");
+  var pl = el("label", null, "Peranan"), ps = el("select"); pl.setAttribute("for", "d_p"); ps.id = "d_p";
+  [["guru", "Guru"], ["ppm", "PPM"]].forEach(function (x) { var o = el("option", null, x[1]); o.value = x[0]; ps.appendChild(o); });
+  card.appendChild(pl); card.appendChild(ps);
+  var kod = f("d_k", "Kod sekolah");
+  var p1 = f("d_p1", "Cipta PIN (6 digit)", "password", "pin"), p2 = f("d_p2", "Sahkan PIN", "password", "pin");
+  p1.inputMode = p2.inputMode = "numeric"; p1.maxLength = p2.maxLength = 6;
+  var msg = el("p", "err"); msg.setAttribute("role", "alert"); card.appendChild(msg);
+  var go = el("button", "btn", "Hantar permohonan"), bk = el("button", "btn2", "Kembali"); bk.style.cssText = "width:100%;margin-top:10px";
+  card.appendChild(go); card.appendChild(bk); bk.onclick = function () { showLogin(); };
+  go.onclick = async function () {
+    msg.textContent = "";
+    if (nama.value.trim().length < 3) { msg.textContent = "Masukkan nama sebenar."; return; }
+    if (!/^\d{6}$/.test(p1.value.trim())) { msg.textContent = "PIN mestilah 6 digit angka."; return; }
+    if (p1.value.trim() !== p2.value.trim()) { msg.textContent = "PIN tidak sepadan."; return; }
+    go.disabled = true;
+    try {
+      await fn({ tindakan: "daftar_sendiri", nama: nama.value.trim(), peranan: ps.value, kod: kod.value.trim(), pin: p1.value.trim() });
+      card.innerHTML = "";
+      card.appendChild(el("h2", null, "Permohonan dihantar"));
+      card.appendChild(el("p", "sub", "Tunggu Admin meluluskan permohonan anda. Selepas itu, pilih nama anda pada skrin log masuk dan masukkan PIN yang baru dicipta."));
+      var ok = el("button", "btn", "Kembali ke log masuk"); ok.onclick = function () { showLogin(); }; card.appendChild(ok);
+    } catch (e) { msg.textContent = e.message; go.disabled = false; }
   };
 }
 
@@ -178,7 +222,47 @@ async function tabStaf(box) {
   var ab = el("button", "btn", "Tambah dan jana kod aktivasi");
   add.appendChild(nl); add.appendChild(ni); add.appendChild(pl); add.appendChild(ps); add.appendChild(ab);
   var kodBox = el("div"); box.appendChild(kodBox);
+  var reg = el("div", "card"); box.appendChild(reg);
+  var pend = el("div", "card"); box.appendChild(pend);
   var list = el("div", "card"); box.appendChild(list);
+
+  async function muatReg() {
+    reg.innerHTML = ""; reg.appendChild(el("h2", null, "Pendaftaran sendiri"));
+    var d = null; try { d = await fn({ tindakan: "senarai" }); } catch (e) {}
+    var dibuka = !!(d && d.daftar_dibuka);
+    reg.appendChild(el("p", "sub", dibuka ? "DIBUKA. Guru dan PPM boleh mendaftar dengan kod sekolah, dan Cikgu meluluskan setiap permohonan." : "DITUTUP. Tetapkan kod sekolah untuk membuka pendaftaran."));
+    var l = el("label", null, "Kod sekolah (sekurang-kurangnya 6 aksara)"), i = el("input"); l.setAttribute("for", "s_ks"); i.id = "s_ks"; i.autocomplete = "off";
+    var sv = el("button", "btn", dibuka ? "Tukar kod sekolah" : "Simpan kod dan buka pendaftaran");
+    reg.appendChild(l); reg.appendChild(i); reg.appendChild(sv);
+    sv.onclick = async function () {
+      var v = i.value.trim(); if (v.length < 6) { toast("Kod terlalu pendek"); return; }
+      sv.disabled = true;
+      try { await fn({ tindakan: "kod_sekolah", kod: v }); toast("Kod sekolah disimpan"); muatReg(); } catch (e) { toast(e.message); sv.disabled = false; }
+    };
+    if (dibuka) {
+      var tt = el("button", "btn2", "Tutup pendaftaran"); tt.style.cssText = "width:100%;margin-top:8px";
+      tt.onclick = async function () { try { await fn({ tindakan: "kod_sekolah", kod: "" }); toast("Pendaftaran ditutup"); muatReg(); } catch (e) { toast(e.message); } };
+      reg.appendChild(tt);
+    }
+  }
+
+  async function muatPend() {
+    pend.innerHTML = ""; pend.appendChild(el("h2", null, "Permohonan menunggu kelulusan"));
+    var r = await sb.from("staf").select("id,nama,peranan,dicipta").eq("menunggu", true).order("dicipta");
+    if (r.error) { pend.appendChild(el("p", "err", "Tidak dapat memuatkan permohonan.")); return; }
+    if (!r.data.length) { pend.appendChild(el("p", "sub", "Tiada permohonan.")); return; }
+    r.data.forEach(function (s) {
+      var row = el("div", "row"), nm = el("div", "nm"); nm.appendChild(document.createTextNode(s.nama));
+      nm.appendChild(el("small", null, ({ guru: "Guru", ppm: "PPM" })[s.peranan] + " \u00b7 " + fmt(s.dicipta)));
+      var act = el("div", "act"), ya = el("button", "btn2", "Lulus"), tk = el("button", "btn2 no", "Tolak"), n = 0;
+      ya.onclick = async function () { ya.disabled = true; try { await fn({ tindakan: "lulus", staf_id: s.id, setuju: true }); toast(s.nama + " diluluskan"); muatPend(); muat(); } catch (e) { toast(e.message); ya.disabled = false; } };
+      tk.onclick = async function () {
+        if (!n) { n = 1; tk.textContent = "Pasti? Ketik lagi"; setTimeout(function () { n = 0; tk.textContent = "Tolak"; }, 4000); return; }
+        tk.disabled = true; try { await fn({ tindakan: "lulus", staf_id: s.id, setuju: false }); toast("Permohonan ditolak"); muatPend(); } catch (e) { toast(e.message); tk.disabled = false; }
+      };
+      act.appendChild(ya); act.appendChild(tk); row.appendChild(nm); row.appendChild(act); pend.appendChild(row);
+    });
+  }
 
   function tunjukKod(nama, r) {
     kodBox.innerHTML = "";
@@ -192,9 +276,9 @@ async function tabStaf(box) {
 
   async function muat() {
     list.innerHTML = ""; list.appendChild(el("h2", null, "Senarai staf"));
-    var r = await sb.from("staf").select("id,nama,peranan,aktif,auth_id,kod_tamat,kunci_hingga,dinyahaktif").order("nama");
+    var r = await sb.from("staf").select("id,nama,peranan,aktif,menunggu,auth_id,kod_tamat,kunci_hingga,dinyahaktif").order("nama");
     if (r.error) { list.appendChild(el("p", "err", "Tidak dapat memuatkan senarai.")); return; }
-    var aktif = r.data.filter(function (s) { return s.aktif; }), padam = r.data.filter(function (s) { return !s.aktif; });
+    var aktif = r.data.filter(function (s) { return s.aktif; }), padam = r.data.filter(function (s) { return !s.aktif && !s.menunggu; });
     aktif.forEach(function (s) {
       var row = el("div", "row"), nm = el("div", "nm"); nm.appendChild(document.createTextNode(s.nama));
       var st = el("small"), b = el("span", s.auth_id ? "badge" : "badge w", s.auth_id ? "Ada PIN" : (s.kod_tamat && new Date(s.kod_tamat) > new Date() ? "Menunggu aktivasi" : "Belum cipta PIN"));
@@ -229,7 +313,7 @@ async function tabStaf(box) {
     try { tunjukKod(nama, await fn({ tindakan: "kod", staf_id: r.data.id })); } catch (e) { toast(e.message); }
     ni.value = ""; ab.disabled = false; muat();
   };
-  muat();
+  muat(); muatReg(); muatPend();
 }
 
 mula();
