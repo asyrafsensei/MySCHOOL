@@ -110,7 +110,7 @@ async function loadMe() {
 async function showLogin(idx) {
   app.innerHTML = "";
   app.appendChild(el("h1", null, "HSE MySCHOOL"));
-  app.appendChild(el("p", "sub", "PPKI SMK Selinsing · Versi 6"));
+  app.appendChild(el("p", "sub", "PPKI SMK Selinsing · Versi 7"));
   var card = el("div", "card"); app.appendChild(card);
   var senarai;
   card.appendChild(el("p", "sub", "Memuatkan senarai..."));
@@ -199,7 +199,7 @@ function renderApp() {
   var w = el("div", "who"), t = el("span", null, "Masuk sebagai " + ME.nama + (ME.peranan === "admin" ? "" : " (" + (ME.peranan === "guru" ? "Guru" : "PPM") + ")"));
   var out = el("button", "btn2", "Keluar"); out.onclick = async function () { await sb.auth.signOut(); ME = null; showLogin(); };
   w.appendChild(t); w.appendChild(out); app.appendChild(w);
-  var tabs = [["dashboard", "Dashboard"], ["retan", "Retan harian"]]; if (ME.peranan === "admin") { tabs.push(["murid", "Murid"]); tabs.push(["staf", "Staf"]); }
+  var tabs = [["dashboard", "Dashboard"], ["retan", "Retan harian"], ["koko", "Kokurikulum"]]; if (ME.peranan === "admin") { tabs.push(["murid", "Murid"]); tabs.push(["staf", "Staf"]); }
   var nav = el("nav"); app.appendChild(nav);
   var body = el("div"); app.appendChild(body);
   tabs.forEach(function (x) {
@@ -207,7 +207,7 @@ function renderApp() {
     b.onclick = function () { TAB = x[0]; renderApp(); }; nav.appendChild(b);
   });
   var adm = ME.peranan === "admin";
-  if (TAB === "staf" && adm) tabStaf(body); else if (TAB === "murid" && adm) tabMurid(body); else if (TAB === "retan") tabRetan(body); else tabDashboard(body);
+  if (TAB === "staf" && adm) tabStaf(body); else if (TAB === "murid" && adm) tabMurid(body); else if (TAB === "retan") tabRetan(body); else if (TAB === "koko") tabKoko(body); else tabDashboard(body);
 }
 
 // ================= PEMBANTU RETAN =================
@@ -425,6 +425,259 @@ async function tabRetan(box) {
     });
   }
   await muatHari(); render();
+}
+
+// ================= KOKURIKULUM =================
+var PMATA = { Sekolah: 1, Daerah: 2, Negeri: 3, Kebangsaan: 4, Antarabangsa: 5 };
+var HMATA = { "Penyertaan": 1, "Ketiga": 2, "Naib Johan": 3, "Johan": 4, "Lain-lain": 1 };
+var PERINGKAT = ["Sekolah", "Daerah", "Negeri", "Kebangsaan", "Antarabangsa"];
+var HASIL = ["Johan", "Naib Johan", "Ketiga", "Penyertaan", "Lain-lain"];
+var KATEG = ["Sukan", "Kesenian", "Akademik", "Kepimpinan", "Khidmat Masyarakat", "Lain-lain"];
+var JENIS = { badan_beruniform: "Badan Beruniform", kelab: "Kelab & Persatuan", sukan: "Sukan & Permainan", rumah_sukan: "Rumah Sukan" };
+var KS = { sub: "dash", tahun: String(new Date().getFullYear()), kelas: "", peringkat: "", unit: "" };
+var PF = null;
+
+function hbars(o, color) {
+  var w = el("div"), ks = Object.keys(o), m = Math.max.apply(null, [1].concat(ks.map(function (k) { return o[k]; })));
+  if (!ks.length) { w.appendChild(el("p", "sub", "Tiada rekod.")); return w; }
+  ks.sort(function (a, b) { return o[b] - o[a]; }).forEach(function (k) {
+    var r = el("div"), b = el("div"); r.style.cssText = "margin:6px 0;font-size:13px"; r.appendChild(el("div", null, k + " - " + o[k]));
+    b.style.cssText = "height:10px;border-radius:5px;background:" + color + ";width:" + Math.max(2, o[k] / m * 100) + "%"; r.appendChild(b); w.appendChild(r);
+  });
+  return w;
+}
+function tbl(h, rows) {
+  var w = el("div"); w.style.overflowX = "auto";
+  if (!rows.length) { w.appendChild(el("p", "sub", "Tiada rekod.")); return w; }
+  var t = el("table"), tr = el("tr"); t.style.cssText = "width:100%;border-collapse:collapse;font-size:14px";
+  h.forEach(function (x) { var c = el("th", null, x); c.style.cssText = "text-align:left;padding:6px;color:var(--mut);border-bottom:1px solid var(--line)"; tr.appendChild(c); }); t.appendChild(tr);
+  rows.forEach(function (r) { var q = el("tr"); r.forEach(function (x) { var c = el("td", null, String(x)); c.style.cssText = "padding:6px;border-bottom:1px solid var(--line)"; q.appendChild(c); }); t.appendChild(q); });
+  w.appendChild(t); return w;
+}
+function cq(v) { v = String(v == null ? "" : v); if (/^[=+\-@]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; }
+function muatTurun(nama, rows) {
+  var csv = "\uFEFF" + rows.map(function (r) { return r.map(cq).join(","); }).join("\r\n");
+  var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" })); a.download = nama;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 3000);
+}
+function kecil(file) {
+  return new Promise(function (res) {
+    var r = new FileReader(); r.onload = function () {
+      var im = new Image(); im.onload = function () {
+        var s = Math.min(1, 1000 / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = im.width * s; c.height = im.height * s;
+        c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); c.toBlob(function (b) { res(b); }, "image/jpeg", 0.75);
+      }; im.onerror = function () { res(null); }; im.src = r.result;
+    }; r.readAsDataURL(file);
+  });
+}
+function pilihan(label, id, opts, val, fn, kosong) {
+  var l = el("label", null, label), s = el("select"); l.setAttribute("for", id); s.id = id;
+  if (kosong != null) { var o0 = el("option", null, kosong); o0.value = ""; s.appendChild(o0); }
+  opts.forEach(function (x) { var v = typeof x === "string" ? x : x[0], t = typeof x === "string" ? x : x[1], o = el("option", null, t); o.value = v; if (v === val) o.selected = true; s.appendChild(o); });
+  s.onchange = function () { fn(s.value); }; return [l, s];
+}
+
+async function muatKoko() {
+  var r = await Promise.all([
+    sb.from("kelas").select("id,nama,urutan").order("urutan"),
+    sb.from("murid").select("id,nama,kelas_id").eq("aktif", true).order("nama"),
+    sb.from("unit_koko").select("id,jenis,nama").eq("aktif", true).order("nama"),
+    sb.from("keahlian").select("id,murid_id,unit_id,tahun"),
+    sb.from("kejohanan").select("id,tarikh,tajuk,kategori,peringkat,tempat,unit_id,gambar,oleh").order("tarikh", { ascending: false }),
+    sb.from("pencapaian_murid").select("id,kejohanan_id,murid_id,hasil"),
+    sb.from("kejohanan_guru").select("kejohanan_id,staf_id"),
+    sb.from("senarai_staf").select("id,nama,peranan").eq("aktif", true).order("nama")
+  ]);
+  var e = r.filter(function (x) { return x.error; })[0];
+  if (e) return { err: e.error.message };
+  return { kelas: r[0].data, murid: r[1].data, unit: r[2].data, ahli: r[3].data, kej: r[4].data, pen: r[5].data, kg: r[6].data, staf: r[7].data };
+}
+
+async function tabKoko(box) {
+  box.appendChild(el("p", "sub", "Memuatkan..."));
+  var X = await muatKoko();
+  box.innerHTML = "";
+  if (X.err) { box.appendChild(el("p", "err", "Tidak dapat memuatkan data kokurikulum: " + X.err + ". Pastikan SQL 03 dan 05 sudah dijalankan.")); return; }
+  var subs = [["dash", "Dashboard"], ["ahli", "Keahlian"], ["pen", "Pencapaian"], ["lap", "Laporan"]], nav = el("nav"), body = el("div");
+  subs.forEach(function (s) { var b = el("button", null, s[1]); b.setAttribute("aria-selected", KS.sub === s[0]); b.onclick = function () { KS.sub = s[0]; paparan(); navKemas(); }; nav.appendChild(b); });
+  function navKemas() { Array.prototype.forEach.call(nav.children, function (b, i) { b.setAttribute("aria-selected", KS.sub === subs[i][0]); }); }
+  box.appendChild(nav); box.appendChild(body);
+  async function segar() { var n = await muatKoko(); if (!n.err) X = n; paparan(); }
+
+  function tapis() {
+    var yr = KS.tahun, kejY = X.kej.filter(function (k) { return k.tarikh.slice(0, 4) === yr && (!KS.peringkat || k.peringkat === KS.peringkat); }), kid = {};
+    kejY.forEach(function (k) { kid[k.id] = k; });
+    var ms = X.murid.filter(function (m) { return !KS.kelas || m.kelas_id === KS.kelas; }), mset = {}; ms.forEach(function (m) { mset[m.id] = m; });
+    return { yr: yr, kejY: kejY, kid: kid, ms: ms, mset: mset,
+      penY: X.pen.filter(function (p) { return kid[p.kejohanan_id] && mset[p.murid_id]; }),
+      ahliY: X.ahli.filter(function (a) { return String(a.tahun) === yr && mset[a.murid_id]; }) };
+  }
+  function kls(id) { var c = X.kelas.filter(function (k) { return k.id === id; })[0]; return c ? c.nama : ""; }
+
+  function paparan() {
+    body.innerHTML = "";
+    if (KS.sub === "dash") dash(); else if (KS.sub === "ahli") ahli(); else if (KS.sub === "pen") pen(); else lap();
+  }
+
+  function tapisUI(c) {
+    var yrs = {}; yrs[new Date().getFullYear()] = 1; X.kej.forEach(function (k) { yrs[k.tarikh.slice(0, 4)] = 1; });
+    var card = el("div", "card"); c.appendChild(card);
+    var a = pilihan("Tahun", "f_t", Object.keys(yrs).sort().reverse(), KS.tahun, function (v) { KS.tahun = v; paparan(); });
+    var b = pilihan("Kelas", "f_k", X.kelas.map(function (k) { return [k.id, k.nama]; }), KS.kelas, function (v) { KS.kelas = v; paparan(); }, "Semua kelas");
+    var d = pilihan("Peringkat", "f_p", PERINGKAT, KS.peringkat, function (v) { KS.peringkat = v; paparan(); }, "Semua peringkat");
+    [a, b, d].forEach(function (x) { card.appendChild(x[0]); card.appendChild(x[1]); });
+  }
+
+  function dash() {
+    var T = tapis(); tapisUI(body);
+    var c = el("div", "card"); body.appendChild(c);
+    var johan = T.penY.filter(function (p) { return p.hasil === "Johan"; }).length, ur = function (j) { return X.unit.filter(function (u) { return u.jenis === j; }).length; };
+    var sg = el("div", "sg"); c.appendChild(sg);
+    [["Murid", T.ms.length], ["Kelas", KS.kelas ? 1 : X.kelas.length], ["Badan beruniform", ur("badan_beruniform")], ["Kelab", ur("kelab")], ["Sukan", ur("sukan")], ["Kejohanan", T.kejY.length], ["Pencapaian", T.penY.length], ["Johan", johan], ["Murid berprestasi", Object.keys(T.penY.reduce(function (o, p) { o[p.murid_id] = 1; return o; }, {})).length]].forEach(function (x) {
+      var d = el("div"); d.appendChild(el("b", null, String(x[1]))); d.appendChild(el("span", null, x[0])); sg.appendChild(d);
+    });
+    function kad(tajuk, o, warna) { var k = el("div", "card"); k.appendChild(el("h2", null, tajuk)); k.appendChild(hbars(o, warna)); body.appendChild(k); }
+    var kc = {}; T.ms.forEach(function (m) { var n = kls(m.kelas_id); kc[n] = (kc[n] || 0) + 1; }); kad("Taburan murid ikut kelas", kc, "#2a7fb8");
+    ["badan_beruniform", "kelab", "sukan"].forEach(function (j) {
+      var o = {}; T.ahliY.forEach(function (a) { var u = X.unit.filter(function (x) { return x.id === a.unit_id; })[0]; if (u && u.jenis === j) o[u.nama] = (o[u.nama] || 0) + 1; });
+      kad(JENIS[j] + " (" + Object.keys(o).reduce(function (s, k) { return s + o[k]; }, 0) + " keahlian)", o, "var(--ok)");
+    });
+    var po = {}; T.kejY.forEach(function (k) { po[k.peringkat] = (po[k.peringkat] || 0) + 1; }); kad("Kejohanan mengikut peringkat (" + T.kejY.length + ")", po, "#b07d1a");
+    var ho = {}; T.penY.forEach(function (p) { ho[p.hasil] = (ho[p.hasil] || 0) + 1; }); kad("Pencapaian keseluruhan (" + T.penY.length + ")", ho, "#7b4fb3");
+    var mt = {}; T.penY.forEach(function (p) { mt[p.murid_id] = (mt[p.murid_id] || 0) + PMATA[T.kid[p.kejohanan_id].peringkat] * HMATA[p.hasil]; });
+    var top = Object.keys(mt).sort(function (a, b) { return mt[b] - mt[a]; }).slice(0, 5), r = el("div", "card"); body.appendChild(r); r.appendChild(el("h2", null, "Murid terbaik (mata)"));
+    r.appendChild(tbl(["No.", "Nama", "Kelas", "Mata"], top.map(function (id, i) { return [i + 1, T.mset[id].nama, kls(T.mset[id].kelas_id), mt[id]]; })));
+    r.appendChild(el("p", "sub", "Mata = mata peringkat (Sekolah 1 hingga Antarabangsa 5) darab mata pencapaian (Johan 4, Naib Johan 3, Ketiga 2, Penyertaan 1)."));
+  }
+
+  function ahli() {
+    var c1 = el("div", "card"); body.appendChild(c1); c1.appendChild(el("h2", null, "Tambah unit"));
+    var jn = pilihan("Jenis", "u_j", Object.keys(JENIS).map(function (k) { return [k, JENIS[k]]; }), "badan_beruniform", function () {});
+    var nl = el("label", null, "Nama unit"), ni = el("input"); nl.setAttribute("for", "u_n"); ni.id = "u_n"; ni.autocomplete = "off";
+    var ab = el("button", "btn", "Tambah unit"); [jn[0], jn[1], nl, ni, ab].forEach(function (x) { c1.appendChild(x); });
+    ab.onclick = async function () {
+      var n = ni.value.replace(/\s+/g, " ").trim(); if (n.length < 2) { toast("Masukkan nama unit"); return; }
+      ab.disabled = true; var r = await sb.from("unit_koko").insert({ jenis: jn[1].value, nama: n });
+      if (r.error) { toast("Gagal menambah (nama mungkin sudah wujud)"); ab.disabled = false; return; } toast("Unit ditambah"); segar();
+    };
+    var c2 = el("div", "card"); body.appendChild(c2); c2.appendChild(el("h2", null, "Keahlian murid tahun " + KS.tahun));
+    if (!X.unit.length) { c2.appendChild(el("p", "sub", "Tambah unit dahulu.")); return; }
+    if (!X.unit.some(function (u) { return u.id === KS.unit; })) KS.unit = X.unit[0].id;
+    var us = pilihan("Unit", "u_s", X.unit.map(function (u) { return [u.id, JENIS[u.jenis] + ": " + u.nama]; }), KS.unit, function (v) { KS.unit = v; paparan(); });
+    c2.appendChild(us[0]); c2.appendChild(us[1]); c2.appendChild(el("p", "sub", "Ketik nama murid untuk menanda atau membatalkan keahlian dalam unit ini.")).style.marginTop = "8px";
+    X.kelas.forEach(function (k) {
+      var ms = X.murid.filter(function (m) { return m.kelas_id === k.id; }); if (!ms.length) return;
+      var h = el("div", "cls", k.nama); c2.appendChild(h); var w = el("div", "chips"); c2.appendChild(w);
+      ms.forEach(function (m) {
+        var rec = X.ahli.filter(function (a) { return a.murid_id === m.id && a.unit_id === KS.unit && String(a.tahun) === KS.tahun; })[0];
+        var b = el("button", "chip" + (rec ? "" : " x"), m.nama); b.style.textDecoration = "none"; if (!rec) { b.style.borderColor = "var(--line)"; b.style.background = "var(--bg)"; b.style.color = "var(--mut)"; }
+        b.onclick = async function () {
+          b.disabled = true; var r;
+          if (rec) r = await sb.from("keahlian").delete().eq("id", rec.id); else r = await sb.from("keahlian").insert({ murid_id: m.id, unit_id: KS.unit, tahun: +KS.tahun, oleh: ME.id });
+          if (r.error) { toast("Gagal menyimpan"); b.disabled = false; return; } segar();
+        };
+        w.appendChild(b);
+      });
+    });
+  }
+
+  function pen() {
+    if (!PF) PF = { tarikh: ymd(new Date()), tajuk: "", kategori: "Sukan", peringkat: "Sekolah", tempat: "", unit: "", murid: {}, guru: [], fail: [] };
+    var c = el("div", "card"); body.appendChild(c); c.appendChild(el("h2", null, "Rekod kejohanan dan pencapaian"));
+    function teks(id, t, k, type) { var l = el("label", null, t), i = el("input"); l.setAttribute("for", id); i.id = id; i.type = type || "text"; i.value = PF[k]; i.oninput = function () { PF[k] = i.value; }; c.appendChild(l); c.appendChild(i); }
+    teks("p_d", "Tarikh", "tarikh", "date"); teks("p_t", "Tajuk kejohanan atau program", "tajuk");
+    var k1 = pilihan("Kategori", "p_k", KATEG, PF.kategori, function (v) { PF.kategori = v; }), k2 = pilihan("Peringkat", "p_p", PERINGKAT, PF.peringkat, function (v) { PF.peringkat = v; });
+    [k1, k2].forEach(function (x) { c.appendChild(x[0]); c.appendChild(x[1]); });
+    teks("p_l", "Tempat", "tempat");
+    var u = pilihan("Unit berkaitan (pilihan)", "p_u", X.unit.map(function (x) { return [x.id, JENIS[x.jenis] + ": " + x.nama]; }), PF.unit, function (v) { PF.unit = v; }, "Tiada"); c.appendChild(u[0]); c.appendChild(u[1]);
+    var ml = el("label"); ml.textContent = "Murid terlibat (" + Object.keys(PF.murid).length + ")"; ml.style.marginTop = "12px"; c.appendChild(ml);
+    X.kelas.forEach(function (k) {
+      var ms = X.murid.filter(function (m) { return m.kelas_id === k.id; }); if (!ms.length) return;
+      c.appendChild(el("div", "cls", k.nama)); var w = el("div", "chips"); c.appendChild(w);
+      ms.forEach(function (m) {
+        var on = PF.murid[m.id] != null, b = el("button", "chip", m.nama); if (!on) { b.style.borderColor = "var(--line)"; b.style.background = "var(--bg)"; b.style.color = "var(--mut)"; }
+        b.onclick = function () { if (on) delete PF.murid[m.id]; else PF.murid[m.id] = "Penyertaan"; paparan(); }; w.appendChild(b);
+      });
+    });
+    Object.keys(PF.murid).forEach(function (id) {
+      var m = X.murid.filter(function (x) { return x.id === id; })[0], r = el("div", "row"), s = el("select"); s.style.width = "170px"; s.setAttribute("aria-label", "Pencapaian " + m.nama);
+      HASIL.forEach(function (h) { var o = el("option", null, h); o.value = h; if (PF.murid[id] === h) o.selected = true; s.appendChild(o); });
+      s.onchange = function () { PF.murid[id] = s.value; }; r.appendChild(el("span", "nm", m.nama)); r.appendChild(s); c.appendChild(r);
+    });
+    var gl = el("label", null, "Guru pembimbing (pilihan)"); gl.style.marginTop = "12px"; c.appendChild(gl); var gw = el("div", "chips"); c.appendChild(gw);
+    X.staf.filter(function (s) { return s.peranan !== "ppm"; }).forEach(function (s) {
+      var on = PF.guru.indexOf(s.id) > -1, b = el("button", "chip", s.nama); if (!on) { b.style.borderColor = "var(--line)"; b.style.background = "var(--bg)"; b.style.color = "var(--mut)"; }
+      b.onclick = function () { var i = PF.guru.indexOf(s.id); if (i > -1) PF.guru.splice(i, 1); else PF.guru.push(s.id); paparan(); }; gw.appendChild(b);
+    });
+    var fl = el("label", null, "Gambar bukti atau sijil (pilihan, maksimum 4)"), fi = el("input"); fl.setAttribute("for", "p_f"); fi.id = "p_f"; fi.type = "file"; fi.accept = "image/*"; fi.multiple = true; fl.style.marginTop = "12px";
+    fi.onchange = function () { PF.fail = Array.prototype.slice.call(fi.files, 0, 4); fn2.textContent = PF.fail.length + " gambar dipilih"; };
+    var fn2 = el("p", "sub", PF.fail.length + " gambar dipilih"); c.appendChild(fl); c.appendChild(fi); c.appendChild(fn2);
+    var sv = el("button", "btn", "Simpan rekod"); c.appendChild(sv);
+    sv.onclick = async function () {
+      if (PF.tajuk.trim().length < 3) { toast("Isi tajuk kejohanan"); return; }
+      var ids = Object.keys(PF.murid); if (!ids.length) { toast("Pilih sekurang-kurangnya seorang murid"); return; }
+      sv.disabled = true; sv.textContent = "Menyimpan...";
+      try {
+        var paths = [];
+        for (var i = 0; i < PF.fail.length; i++) {
+          var b = await kecil(PF.fail[i]); if (!b) continue; var p = ME.id + "/" + Date.now() + "-" + i + ".jpg";
+          var up = await sb.storage.from("bukti").upload(p, b, { contentType: "image/jpeg" }); if (up.error) throw new Error("Gambar gagal dimuat naik: " + up.error.message); paths.push(p);
+        }
+        var k = await sb.from("kejohanan").insert({ tarikh: PF.tarikh, tajuk: PF.tajuk.trim(), kategori: PF.kategori, peringkat: PF.peringkat, tempat: PF.tempat.trim() || null, unit_id: PF.unit || null, gambar: paths, oleh: ME.id }).select().single();
+        if (k.error) throw new Error(k.error.message);
+        var r1 = await sb.from("pencapaian_murid").insert(ids.map(function (id) { return { kejohanan_id: k.data.id, murid_id: id, hasil: PF.murid[id], oleh: ME.id }; })); if (r1.error) throw new Error(r1.error.message);
+        if (PF.guru.length) { var r2 = await sb.from("kejohanan_guru").insert(PF.guru.map(function (g) { return { kejohanan_id: k.data.id, staf_id: g }; })); if (r2.error) throw new Error(r2.error.message); }
+        PF = null; toast("Rekod disimpan"); segar();
+      } catch (e) { toast(e.message); sv.disabled = false; sv.textContent = "Simpan rekod"; }
+    };
+    // Senarai
+    var T = tapis(), l = el("div", "card"); body.appendChild(l); l.appendChild(el("h2", null, "Rekod " + KS.tahun + " (" + T.kejY.length + ")"));
+    T.kejY.forEach(function (k) {
+      var r = el("div", "row"), kolum = el("div", "nm"); kolum.appendChild(document.createTextNode(k.tajuk));
+      kolum.appendChild(el("small", null, k.tarikh + " \u00b7 " + k.kategori + " \u00b7 " + k.peringkat + (k.tempat ? " \u00b7 " + k.tempat : "")));
+      X.pen.filter(function (p) { return p.kejohanan_id === k.id; }).forEach(function (p) { var m = X.murid.filter(function (x) { return x.id === p.murid_id; })[0]; if (m) kolum.appendChild(el("small", null, m.nama + ": " + p.hasil)); });
+      var gn = X.kg.filter(function (g) { return g.kejohanan_id === k.id; }).map(function (g) { var s = X.staf.filter(function (x) { return x.id === g.staf_id; })[0]; return s ? s.nama : ""; }).filter(Boolean);
+      if (gn.length) kolum.appendChild(el("small", null, "Pembimbing: " + gn.join(", ")));
+      (k.gambar || []).forEach(function (p) { sb.storage.from("bukti").createSignedUrl(p, 3600).then(function (s) { if (s.data) { var im = el("img"); im.src = s.data.signedUrl; im.alt = "Bukti " + k.tajuk; im.style.cssText = "width:72px;height:72px;object-fit:cover;border-radius:8px;margin:6px 6px 0 0"; kolum.appendChild(im); } }); });
+      r.appendChild(kolum);
+      if (k.oleh === ME.id || ME.peranan === "admin") {
+        var d = el("button", "btn2 no", "Padam"), n = 0;
+        d.onclick = async function () {
+          if (!n) { n = 1; d.textContent = "Pasti? Ketik lagi"; setTimeout(function () { n = 0; d.textContent = "Padam"; }, 4000); return; }
+          d.disabled = true; var x = await sb.from("kejohanan").delete().eq("id", k.id); if (x.error) { toast("Gagal memadam"); d.disabled = false; return; }
+          if ((k.gambar || []).length) sb.storage.from("bukti").remove(k.gambar); toast("Rekod dipadam"); segar();
+        };
+        r.appendChild(d);
+      }
+      l.appendChild(r);
+    });
+  }
+
+  function lap() {
+    var T = tapis(); tapisUI(body);
+    var c = el("div", "card"); body.appendChild(c); c.appendChild(el("h2", null, "Muat turun laporan"));
+    c.appendChild(el("p", "sub", "Mengikut tapisan tahun, kelas dan peringkat di atas. Fail CSV boleh dibuka dalam Excel."));
+    function ahliUnit(id) { return X.ahli.filter(function (a) { return a.murid_id === id && String(a.tahun) === T.yr; }).map(function (a) { var u = X.unit.filter(function (x) { return x.id === a.unit_id; })[0]; return u ? u.nama : ""; }).filter(Boolean); }
+    function guruKej(id) { return X.kg.filter(function (g) { return g.kejohanan_id === id; }).map(function (g) { var s = X.staf.filter(function (x) { return x.id === g.staf_id; })[0]; return s ? s.nama : ""; }).filter(Boolean).join("; "); }
+    var rumus = T.ms.map(function (m) {
+      var ps = T.penY.filter(function (p) { return p.murid_id === m.id; }), mata = ps.reduce(function (s, p) { return s + PMATA[T.kid[p.kejohanan_id].peringkat] * HMATA[p.hasil]; }, 0);
+      var bil = function (h) { return ps.filter(function (p) { return p.hasil === h; }).length; };
+      return [m.nama, kls(m.kelas_id), ps.length, bil("Johan"), bil("Naib Johan"), bil("Ketiga"), bil("Penyertaan"), mata, ahliUnit(m.id).join("; ")];
+    }).sort(function (a, b) { return b[7] - a[7]; });
+    var b1 = el("button", "btn", "Muat turun rumusan murid (CSV)"), b2 = el("button", "btn2", "Muat turun semua pencapaian (CSV)"), b3 = el("button", "btn2", "Muat turun keahlian (CSV)");
+    [b2, b3].forEach(function (b) { b.style.cssText = "width:100%;margin-top:8px"; });
+    b1.onclick = function () { muatTurun("rumusan-murid-" + T.yr + ".csv", [["Nama", "Kelas", "Bil. pencapaian", "Johan", "Naib Johan", "Ketiga", "Penyertaan", "Jumlah mata", "Keahlian"]].concat(rumus)); };
+    b2.onclick = function () {
+      muatTurun("pencapaian-" + T.yr + ".csv", [["Tarikh", "Tajuk", "Kategori", "Peringkat", "Tempat", "Murid", "Kelas", "Pencapaian", "Mata", "Pembimbing"]].concat(T.penY.map(function (p) { var k = T.kid[p.kejohanan_id], m = T.mset[p.murid_id]; return [k.tarikh, k.tajuk, k.kategori, k.peringkat, k.tempat || "", m.nama, kls(m.kelas_id), p.hasil, PMATA[k.peringkat] * HMATA[p.hasil], guruKej(k.id)]; })));
+    };
+    b3.onclick = function () {
+      muatTurun("keahlian-" + T.yr + ".csv", [["Murid", "Kelas", "Jenis", "Unit", "Tahun"]].concat(T.ahliY.map(function (a) { var u = X.unit.filter(function (x) { return x.id === a.unit_id; })[0], m = T.mset[a.murid_id]; return [m.nama, kls(m.kelas_id), u ? JENIS[u.jenis] : "", u ? u.nama : "", a.tahun]; })));
+    };
+    c.appendChild(b1); c.appendChild(b2); c.appendChild(b3);
+    var p = el("div", "card"); body.appendChild(p); p.appendChild(el("h2", null, "Rumusan murid " + T.yr));
+    p.appendChild(tbl(["Nama", "Kelas", "Bil.", "Mata", "Keahlian"], rumus.map(function (r) { return [r[0], r[1], r[2], r[7], r[8]]; })));
+  }
+  paparan();
 }
 
 // ================= URUS MURID (ADMIN) =================
