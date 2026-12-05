@@ -110,7 +110,7 @@ async function loadMe() {
 async function showLogin(idx) {
   app.innerHTML = "";
   app.appendChild(el("h1", null, "HSE MySCHOOL"));
-  app.appendChild(el("p", "sub", "PPKI SMK Selinsing · Versi 7"));
+  app.appendChild(el("p", "sub", "PPKI SMK Selinsing · Versi 8"));
   var card = el("div", "card"); app.appendChild(card);
   var senarai;
   card.appendChild(el("p", "sub", "Memuatkan senarai..."));
@@ -432,6 +432,7 @@ var PMATA = { Sekolah: 1, Daerah: 2, Negeri: 3, Kebangsaan: 4, Antarabangsa: 5 }
 var HMATA = { "Penyertaan": 1, "Ketiga": 2, "Naib Johan": 3, "Johan": 4, "Lain-lain": 1 };
 var PERINGKAT = ["Sekolah", "Daerah", "Negeri", "Kebangsaan", "Antarabangsa"];
 var HASIL = ["Johan", "Naib Johan", "Ketiga", "Penyertaan", "Lain-lain"];
+var JAWATAN = ["Pengerusi", "Naib Pengerusi", "Setiausaha", "Naib Setiausaha", "Bendahari", "Naib Bendahari", "Ketua Unit", "Ahli Aktif", "Ahli Biasa"];
 var KATEG = ["Sukan", "Kesenian", "Akademik", "Kepimpinan", "Khidmat Masyarakat", "Lain-lain"];
 var JENIS = { badan_beruniform: "Badan Beruniform", kelab: "Kelab & Persatuan", sukan: "Sukan & Permainan", rumah_sukan: "Rumah Sukan" };
 var KS = { sub: "dash", tahun: String(new Date().getFullYear()), kelas: "", peringkat: "", unit: "" };
@@ -482,7 +483,7 @@ async function muatKoko() {
     sb.from("kelas").select("id,nama,urutan").order("urutan"),
     sb.from("murid").select("id,nama,kelas_id").eq("aktif", true).order("nama"),
     sb.from("unit_koko").select("id,jenis,nama").eq("aktif", true).order("nama"),
-    sb.from("keahlian").select("id,murid_id,unit_id,tahun"),
+    sb.from("keahlian").select("id,murid_id,unit_id,tahun,jawatan"),
     sb.from("kejohanan").select("id,tarikh,tajuk,kategori,peringkat,tempat,unit_id,gambar,oleh").order("tarikh", { ascending: false }),
     sb.from("pencapaian_murid").select("id,kejohanan_id,murid_id,hasil"),
     sb.from("kejohanan_guru").select("kejohanan_id,staf_id"),
@@ -573,11 +574,25 @@ async function tabKoko(box) {
         var b = el("button", "chip" + (rec ? "" : " x"), m.nama); b.style.textDecoration = "none"; if (!rec) { b.style.borderColor = "var(--line)"; b.style.background = "var(--bg)"; b.style.color = "var(--mut)"; }
         b.onclick = async function () {
           b.disabled = true; var r;
-          if (rec) r = await sb.from("keahlian").delete().eq("id", rec.id); else r = await sb.from("keahlian").insert({ murid_id: m.id, unit_id: KS.unit, tahun: +KS.tahun, oleh: ME.id });
+          if (rec) r = await sb.from("keahlian").delete().eq("id", rec.id); else r = await sb.from("keahlian").insert({ murid_id: m.id, unit_id: KS.unit, tahun: +KS.tahun, jawatan: "Ahli Biasa", oleh: ME.id });
           if (r.error) { toast("Gagal menyimpan"); b.disabled = false; return; } segar();
         };
         w.appendChild(b);
       });
+    });
+    var c3 = el("div", "card"); body.appendChild(c3);
+    var uu = X.unit.filter(function (x) { return x.id === KS.unit; })[0];
+    var ml = X.ahli.filter(function (a) { return a.unit_id === KS.unit && String(a.tahun) === KS.tahun; }).map(function (a) { return { a: a, m: X.murid.filter(function (x) { return x.id === a.murid_id; })[0] }; }).filter(function (o) { return o.m; });
+    ml.sort(function (p, q) { return JAWATAN.indexOf(p.a.jawatan || "Ahli Biasa") - JAWATAN.indexOf(q.a.jawatan || "Ahli Biasa") || p.m.nama.localeCompare(q.m.nama); });
+    c3.appendChild(el("h2", null, "Jawatan ahli " + (uu ? uu.nama : "") + " (" + ml.length + ")"));
+    if (!ml.length) c3.appendChild(el("p", "sub", "Belum ada ahli. Tanda murid di atas dahulu."));
+    ml.forEach(function (o) {
+      var r = el("div", "row"), s = el("select"), nm = el("div", "nm");
+      s.style.width = "170px"; s.setAttribute("aria-label", "Jawatan " + o.m.nama);
+      JAWATAN.forEach(function (j) { var op = el("option", null, j); op.value = j; if ((o.a.jawatan || "Ahli Biasa") === j) op.selected = true; s.appendChild(op); });
+      s.onchange = async function () { var u = await sb.from("keahlian").update({ jawatan: s.value }).eq("id", o.a.id); if (u.error) { toast("Gagal menyimpan jawatan"); return; } o.a.jawatan = s.value; toast("Jawatan disimpan"); };
+      nm.appendChild(document.createTextNode(o.m.nama)); nm.appendChild(el("small", null, kls(o.m.kelas_id)));
+      r.appendChild(nm); r.appendChild(s); c3.appendChild(r);
     });
   }
 
@@ -657,7 +672,7 @@ async function tabKoko(box) {
     var T = tapis(); tapisUI(body);
     var c = el("div", "card"); body.appendChild(c); c.appendChild(el("h2", null, "Muat turun laporan"));
     c.appendChild(el("p", "sub", "Mengikut tapisan tahun, kelas dan peringkat di atas. Fail CSV boleh dibuka dalam Excel."));
-    function ahliUnit(id) { return X.ahli.filter(function (a) { return a.murid_id === id && String(a.tahun) === T.yr; }).map(function (a) { var u = X.unit.filter(function (x) { return x.id === a.unit_id; })[0]; return u ? u.nama : ""; }).filter(Boolean); }
+    function ahliUnit(id) { return X.ahli.filter(function (a) { return a.murid_id === id && String(a.tahun) === T.yr; }).map(function (a) { var u = X.unit.filter(function (x) { return x.id === a.unit_id; })[0]; return u ? u.nama + (a.jawatan ? " (" + a.jawatan + ")" : "") : ""; }).filter(Boolean); }
     function guruKej(id) { return X.kg.filter(function (g) { return g.kejohanan_id === id; }).map(function (g) { var s = X.staf.filter(function (x) { return x.id === g.staf_id; })[0]; return s ? s.nama : ""; }).filter(Boolean).join("; "); }
     var rumus = T.ms.map(function (m) {
       var ps = T.penY.filter(function (p) { return p.murid_id === m.id; }), mata = ps.reduce(function (s, p) { return s + PMATA[T.kid[p.kejohanan_id].peringkat] * HMATA[p.hasil]; }, 0);
@@ -671,7 +686,7 @@ async function tabKoko(box) {
       muatTurun("pencapaian-" + T.yr + ".csv", [["Tarikh", "Tajuk", "Kategori", "Peringkat", "Tempat", "Murid", "Kelas", "Pencapaian", "Mata", "Pembimbing"]].concat(T.penY.map(function (p) { var k = T.kid[p.kejohanan_id], m = T.mset[p.murid_id]; return [k.tarikh, k.tajuk, k.kategori, k.peringkat, k.tempat || "", m.nama, kls(m.kelas_id), p.hasil, PMATA[k.peringkat] * HMATA[p.hasil], guruKej(k.id)]; })));
     };
     b3.onclick = function () {
-      muatTurun("keahlian-" + T.yr + ".csv", [["Murid", "Kelas", "Jenis", "Unit", "Tahun"]].concat(T.ahliY.map(function (a) { var u = X.unit.filter(function (x) { return x.id === a.unit_id; })[0], m = T.mset[a.murid_id]; return [m.nama, kls(m.kelas_id), u ? JENIS[u.jenis] : "", u ? u.nama : "", a.tahun]; })));
+      muatTurun("keahlian-" + T.yr + ".csv", [["Murid", "Kelas", "Jenis", "Unit", "Jawatan", "Tahun"]].concat(T.ahliY.map(function (a) { var u = X.unit.filter(function (x) { return x.id === a.unit_id; })[0], m = T.mset[a.murid_id]; return [m.nama, kls(m.kelas_id), u ? JENIS[u.jenis] : "", u ? u.nama : "", a.jawatan || "", a.tahun]; })));
     };
     c.appendChild(b1); c.appendChild(b2); c.appendChild(b3);
     var p = el("div", "card"); body.appendChild(p); p.appendChild(el("h2", null, "Rumusan murid " + T.yr));
