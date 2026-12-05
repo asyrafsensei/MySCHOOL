@@ -110,7 +110,7 @@ async function loadMe() {
 async function showLogin(idx) {
   app.innerHTML = "";
   app.appendChild(el("h1", null, "HSE MySCHOOL"));
-  app.appendChild(el("p", "sub", "PPKI SMK Selinsing · Versi 8"));
+  app.appendChild(el("p", "sub", "PPKI SMK Selinsing · Versi 9"));
   var card = el("div", "card"); app.appendChild(card);
   var senarai;
   card.appendChild(el("p", "sub", "Memuatkan senarai..."));
@@ -199,7 +199,7 @@ function renderApp() {
   var w = el("div", "who"), t = el("span", null, "Masuk sebagai " + ME.nama + (ME.peranan === "admin" ? "" : " (" + (ME.peranan === "guru" ? "Guru" : "PPM") + ")"));
   var out = el("button", "btn2", "Keluar"); out.onclick = async function () { await sb.auth.signOut(); ME = null; showLogin(); };
   w.appendChild(t); w.appendChild(out); app.appendChild(w);
-  var tabs = [["dashboard", "Dashboard"], ["retan", "Retan harian"], ["koko", "Kokurikulum"]]; if (ME.peranan === "admin") { tabs.push(["murid", "Murid"]); tabs.push(["staf", "Staf"]); }
+  var tabs = [["dashboard", "Dashboard"], ["retan", "Retan harian"], ["koko", "Kokurikulum"], ["kewangan", "Kewangan"]]; if (ME.peranan === "admin") { tabs.push(["murid", "Murid"]); tabs.push(["staf", "Staf"]); }
   var nav = el("nav"); app.appendChild(nav);
   var body = el("div"); app.appendChild(body);
   tabs.forEach(function (x) {
@@ -207,7 +207,7 @@ function renderApp() {
     b.onclick = function () { TAB = x[0]; renderApp(); }; nav.appendChild(b);
   });
   var adm = ME.peranan === "admin";
-  if (TAB === "staf" && adm) tabStaf(body); else if (TAB === "murid" && adm) tabMurid(body); else if (TAB === "retan") tabRetan(body); else if (TAB === "koko") tabKoko(body); else tabDashboard(body);
+  if (TAB === "staf" && adm) tabStaf(body); else if (TAB === "murid" && adm) tabMurid(body); else if (TAB === "retan") tabRetan(body); else if (TAB === "koko") tabKoko(body); else if (TAB === "kewangan") tabKewangan(body); else tabDashboard(body);
 }
 
 // ================= PEMBANTU RETAN =================
@@ -691,6 +691,112 @@ async function tabKoko(box) {
     c.appendChild(b1); c.appendChild(b2); c.appendChild(b3);
     var p = el("div", "card"); body.appendChild(p); p.appendChild(el("h2", null, "Rumusan murid " + T.yr));
     p.appendChild(tbl(["Nama", "Kelas", "Bil.", "Mata", "Keahlian"], rumus.map(function (r) { return [r[0], r[1], r[2], r[7], r[8]]; })));
+  }
+  paparan();
+}
+
+// ================= KEWANGAN =================
+var KMASUK = ["Sumbangan", "Kutipan", "Peruntukan", "Bayaran/Yuran", "Pemulangan Wang", "Lain-lain"];
+var KKELUAR = ["Bahan Pembelajaran", "Peralatan", "Program/Aktiviti", "Penyelenggaraan", "Pengurusan", "Kebajikan", "Lain-lain"];
+var BAHAGIAN = ["Kurikulum", "HEM", "Kokurikulum"];
+var BLN3 = ["Jan", "Feb", "Mac", "Apr", "Mei", "Jun", "Jul", "Ogo", "Sep", "Okt", "Nov", "Dis"];
+var KW = { tahun: String(new Date().getFullYear()), bahagian: "Kurikulum", unit: "", x: "masuk", c: "", a: "", t: "", d: "" };
+function rm(n) { return "RM " + (Math.round(n * 100) / 100).toFixed(2); }
+function jum(a) { var m = 0, k = 0, bm = {}, bk = {}; a.forEach(function (e) { if (e.arah === "masuk") { m += e.jumlah; bm[e.kategori] = (bm[e.kategori] || 0) + e.jumlah; } else { k += e.jumlah; bk[e.kategori] = (bk[e.kategori] || 0) + e.jumlah; } }); return { m: m, k: k, b: m - k, bm: bm, bk: bk }; }
+function grup(items) {
+  var mx = Math.max.apply(null, [1].concat(items.map(function (x) { return Math.max(x.m, x.k); }))), w = el("div");
+  w.style.cssText = "display:flex;gap:10px;overflow-x:auto;padding-top:6px";
+  w.setAttribute("role", "img"); w.setAttribute("aria-label", items.map(function (x) { return x.l + ": masuk " + rm(x.m) + ", keluar " + rm(x.k); }).join("; "));
+  items.forEach(function (x) {
+    var g = el("div"), bars = el("div"); g.style.cssText = "flex:1;min-width:52px;text-align:center"; bars.style.cssText = "display:flex;align-items:flex-end;justify-content:center;gap:3px;height:100px";
+    [[x.m, "var(--ok)"], [x.k, "var(--no)"]].forEach(function (p) { var c = el("div"); c.style.cssText = "width:16px;border-radius:3px 3px 0 0;background:" + p[1] + ";height:" + Math.max(2, p[0] / mx * 100) + "%"; c.title = rm(p[0]); bars.appendChild(c); });
+    g.appendChild(bars); var l = el("div", null, x.l); l.style.cssText = "font-size:11px;color:var(--mut);margin-top:4px"; g.appendChild(l);
+    var v = el("div", null, Math.round(x.m) + " / " + Math.round(x.k)); v.style.cssText = "font-size:10px;color:var(--mut)"; g.appendChild(v); w.appendChild(g);
+  });
+  return w;
+}
+
+async function tabKewangan(box) {
+  box.appendChild(el("p", "sub", "Memuatkan..."));
+  var r = await Promise.all([
+    sb.from("kewangan").select("id,tarikh,bahagian,unit,arah,kategori,jumlah,keterangan,oleh").order("tarikh", { ascending: false }),
+    sb.from("unit_koko").select("nama").eq("aktif", true).order("nama"),
+    sb.from("senarai_staf").select("id,nama")
+  ]);
+  box.innerHTML = "";
+  if (r[0].error) { box.appendChild(el("p", "err", "Tidak dapat memuatkan data kewangan: " + r[0].error.message + ". Pastikan SQL 07 sudah dijalankan.")); return; }
+  var A = r[0].data.map(function (e) { e.jumlah = Number(e.jumlah); return e; }), UK = (r[1].data || []).map(function (x) { return x.nama; }), STF = r[2].data || [], body = el("div");
+  box.appendChild(body);
+  function unitOps(b) { return b === "Kurikulum" ? ["Kurikulum (Am)", "PASM", "KVS ROTI", "RPI"] : b === "HEM" ? ["HEM (Am)"] : ["Kokurikulum (Am)"].concat(UK); }
+  function staf(id) { var s = STF.filter(function (x) { return x.id === id; })[0]; return s ? s.nama : ""; }
+  async function segar() {
+    var n = await sb.from("kewangan").select("id,tarikh,bahagian,unit,arah,kategori,jumlah,keterangan,oleh").order("tarikh", { ascending: false });
+    if (!n.error) A = n.data.map(function (e) { e.jumlah = Number(e.jumlah); return e; }); paparan();
+  }
+  function paparan() {
+    body.innerHTML = "";
+    var ops = unitOps(KW.bahagian); if (ops.indexOf(KW.unit) < 0) KW.unit = ops[0];
+    var KL = KW.x === "masuk" ? KMASUK : KKELUAR; if (KL.indexOf(KW.c) < 0) KW.c = KL[0];
+    var yrs = {}; yrs[new Date().getFullYear()] = 1; A.forEach(function (e) { yrs[e.tarikh.slice(0, 4)] = 1; });
+    var AY = A.filter(function (e) { return e.tarikh.slice(0, 4) === KW.tahun; }), T = jum(AY);
+
+    // 1. Ringkasan keseluruhan
+    var c1 = el("div", "card"); body.appendChild(c1); c1.appendChild(el("h2", null, "Ringkasan kewangan " + KW.tahun));
+    var ty = pilihan("Tahun", "k_y", Object.keys(yrs).sort().reverse(), KW.tahun, function (v) { KW.tahun = v; paparan(); }); c1.appendChild(ty[0]); c1.appendChild(ty[1]);
+    if (ME.peranan !== "admin") c1.appendChild(el("p", "sub", "Anda melihat rekod yang anda masukkan sendiri. Admin melihat semua rekod.")).style.marginTop = "8px";
+    var sg = el("div", "sg"); sg.style.marginTop = "10px"; c1.appendChild(sg);
+    [["Wang masuk", rm(T.m)], ["Wang keluar", rm(T.k)], ["Baki", rm(T.b)]].forEach(function (x) { var d = el("div"); d.appendChild(el("b", null, x[1])); d.lastChild.style.fontSize = "15px"; d.appendChild(el("span", null, x[0])); sg.appendChild(d); });
+    if (!AY.length) { c1.appendChild(el("p", "sub", "Belum ada rekod kewangan pada " + KW.tahun + ".")); }
+    else {
+      var h1 = el("h2", null, "Ikut bahagian"); h1.style.marginTop = "14px"; c1.appendChild(h1);
+      c1.appendChild(grup(BAHAGIAN.map(function (b) { var s = jum(AY.filter(function (e) { return e.bahagian === b; })); return { l: b, m: s.m, k: s.k }; })));
+      var h2 = el("h2", null, "Wang masuk ikut kategori"); h2.style.marginTop = "14px"; c1.appendChild(h2); c1.appendChild(hbars(T.bm, "var(--ok)"));
+      var h3 = el("h2", null, "Wang keluar ikut kategori"); h3.style.marginTop = "14px"; c1.appendChild(h3); c1.appendChild(hbars(T.bk, "var(--no)"));
+      var h4 = el("h2", null, "Bulanan"); h4.style.marginTop = "14px"; c1.appendChild(h4);
+      var ms = []; AY.forEach(function (e) { var m = e.tarikh.slice(0, 7); if (ms.indexOf(m) < 0) ms.push(m); }); ms.sort();
+      c1.appendChild(grup(ms.map(function (m) { var s = jum(AY.filter(function (e) { return e.tarikh.slice(0, 7) === m; })); return { l: BLN3[+m.slice(5, 7) - 1], m: s.m, k: s.k }; })));
+      c1.appendChild(el("p", "sub", "Hijau ialah wang masuk, merah ialah wang keluar. Angka di bawah ialah masuk / keluar dalam RM.")).style.marginTop = "6px";
+    }
+    var dl = el("button", "btn", "Muat turun semua rekod " + KW.tahun + " (CSV)");
+    dl.onclick = function () { if (!AY.length) { toast("Tiada rekod untuk dimuat turun"); return; } muatTurun("kewangan-" + KW.tahun + ".csv", [["Tarikh", "Bahagian", "Unit", "Jenis", "Kategori", "Jumlah (RM)", "Keterangan", "Direkod oleh"]].concat(AY.slice().sort(function (a, b) { return a.tarikh < b.tarikh ? -1 : 1; }).map(function (e) { return [e.tarikh, e.bahagian, e.unit, e.arah === "masuk" ? "Wang masuk" : "Wang keluar", e.kategori, e.jumlah.toFixed(2), e.keterangan || "", staf(e.oleh)]; }))); };
+    c1.appendChild(dl);
+
+    // 2. Rekod baharu
+    var c2 = el("div", "card"); body.appendChild(c2); c2.appendChild(el("h2", null, "Rekod kewangan baharu"));
+    var pb = pilihan("Bahagian", "k_b", BAHAGIAN, KW.bahagian, function (v) { KW.bahagian = v; KW.unit = ""; paparan(); }), pu = pilihan("Unit", "k_u", ops, KW.unit, function (v) { KW.unit = v; paparan(); });
+    [pb, pu].forEach(function (x) { c2.appendChild(x[0]); c2.appendChild(x[1]); });
+    var pl = el("div", "chips"); pl.style.margin = "12px 0 4px";
+    [["masuk", "Wang masuk"], ["keluar", "Wang keluar"]].forEach(function (p) { var b = el("button", "chip" + (KW.x === p[0] ? "" : " x"), p[1]); b.style.textDecoration = "none"; b.style.flex = "1"; if (KW.x !== p[0]) { b.style.borderColor = "var(--line)"; b.style.background = "var(--bg)"; b.style.color = "var(--mut)"; } b.onclick = function () { KW.x = p[0]; KW.c = ""; paparan(); }; pl.appendChild(b); });
+    c2.appendChild(pl);
+    var pk = pilihan("Kategori", "k_c", KL, KW.c, function (v) { KW.c = v; }); c2.appendChild(pk[0]); c2.appendChild(pk[1]);
+    [["d", "Tarikh", "date"], ["a", "Jumlah (RM)", "number"], ["t", "Keterangan", "text"]].forEach(function (f) {
+      var l = el("label", null, f[1]), i = el("input"); l.setAttribute("for", "k_" + f[0]); i.id = "k_" + f[0]; i.type = f[2]; if (f[0] === "a") { i.min = "0"; i.step = "0.01"; i.inputMode = "decimal"; }
+      i.value = f[0] === "d" ? (KW.d || ymd(new Date())) : KW[f[0]]; i.oninput = function () { KW[f[0]] = i.value; }; c2.appendChild(l); c2.appendChild(i);
+    });
+    var sv = el("button", "btn", "Simpan rekod"); c2.appendChild(sv);
+    sv.onclick = async function () {
+      var a = parseFloat(KW.a); if (!(a > 0)) { toast("Masukkan jumlah RM yang sah"); return; }
+      sv.disabled = true;
+      var x = await sb.from("kewangan").insert({ tarikh: KW.d || ymd(new Date()), bahagian: KW.bahagian, unit: KW.unit, arah: KW.x, kategori: KW.c, jumlah: Math.round(a * 100) / 100, keterangan: (KW.t || "").trim() || null, oleh: ME.id });
+      if (x.error) { toast("Gagal menyimpan: " + x.error.message); sv.disabled = false; return; }
+      KW.a = ""; KW.t = ""; toast("Rekod disimpan"); segar();
+    };
+
+    // 3. Senarai ikut unit
+    var AU = AY.filter(function (e) { return e.bahagian === KW.bahagian && e.unit === KW.unit; }), U = jum(AU);
+    var c3 = el("div", "card"); body.appendChild(c3); c3.appendChild(el("h2", null, KW.unit + " (" + AU.length + " rekod)"));
+    c3.appendChild(el("p", "sub", "Masuk " + rm(U.m) + ", keluar " + rm(U.k) + ", baki " + rm(U.b) + "."));
+    AU.forEach(function (e) {
+      var row = el("div", "row"), nm = el("div", "nm"); nm.appendChild(document.createTextNode((e.arah === "masuk" ? "Wang masuk " : "Wang keluar ") + rm(e.jumlah)));
+      nm.appendChild(el("small", null, e.kategori + " \u00b7 " + e.tarikh + (e.keterangan ? " \u00b7 " + e.keterangan : ""))); if (staf(e.oleh)) nm.appendChild(el("small", null, "Direkod oleh " + staf(e.oleh)));
+      row.appendChild(nm);
+      if (e.oleh === ME.id || ME.peranan === "admin") {
+        var d = el("button", "btn2 no", "Padam"), n = 0;
+        d.onclick = async function () { if (!n) { n = 1; d.textContent = "Pasti? Ketik lagi"; setTimeout(function () { n = 0; d.textContent = "Padam"; }, 4000); return; } d.disabled = true; var x = await sb.from("kewangan").delete().eq("id", e.id); if (x.error) { toast("Gagal memadam"); d.disabled = false; return; } toast("Rekod dipadam"); segar(); };
+        row.appendChild(d);
+      }
+      c3.appendChild(row);
+    });
   }
   paparan();
 }
