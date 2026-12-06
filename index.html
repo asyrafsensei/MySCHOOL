@@ -119,7 +119,7 @@ async function loadMe() {
 async function showLogin(idx) {
   app.innerHTML = "";
   app.appendChild(el("h1", null, "HSE MySCHOOL"));
-  app.appendChild(el("p", "sub", "PPKI SMK Selinsing · Versi 10"));
+  app.appendChild(el("p", "sub", "PPKI SMK Selinsing · Versi 11"));
   var card = el("div", "card"); app.appendChild(card);
   var senarai;
   card.appendChild(el("p", "sub", "Memuatkan senarai..."));
@@ -1052,7 +1052,26 @@ async function tabMurid(box) {
         if (u.error) { toast("Gagal membuang"); b.disabled = false; return; }
         toast(s.nama + " dibuang"); renderApp();
       };
-      r.appendChild(b); card.appendChild(r);
+      var ed = el("button", "btn2", "Sunting");
+      ed.onclick = function () {
+        r.innerHTML = ""; r.style.display = "block";
+        var ni = el("input"), sk = el("select"), sv = el("button", "btn2", "Simpan"), bt = el("button", "btn2", "Batal"), ac = el("div", "act");
+        ni.value = s.nama; ni.setAttribute("aria-label", "Nama murid"); ni.autocomplete = "off";
+        sk.setAttribute("aria-label", "Kelas"); sk.style.marginTop = "6px";
+        (k.data || []).forEach(function (kk) { var o = el("option", null, kk.nama); o.value = kk.id; if (kk.id === s.kelas_id) o.selected = true; sk.appendChild(o); });
+        ac.style.marginTop = "6px"; ac.appendChild(sv); ac.appendChild(bt);
+        r.appendChild(ni); r.appendChild(sk); r.appendChild(ac);
+        bt.onclick = function () { renderApp(); };
+        sv.onclick = async function () {
+          var n2 = ni.value.replace(/\s+/g, " ").trim(); if (n2.length < 3) { toast("Nama terlalu pendek"); return; }
+          sv.disabled = true; var u = await sb.from("murid").update({ nama: n2, kelas_id: sk.value }).eq("id", s.id);
+          if (u.error) { toast("Gagal menyimpan"); sv.disabled = false; return; }
+          toast("Maklumat murid dikemas kini"); renderApp();
+        };
+        ni.focus();
+      };
+      var ak2 = el("div", "act"); ak2.appendChild(ed); ak2.appendChild(b);
+      r.appendChild(ak2); card.appendChild(r);
     });
     var l = el("label", null, "Tambah murid (satu nama setiap baris)"), t = el("textarea"), a = el("button", "btn", "Tambah ke " + c.nama);
     l.setAttribute("for", "m_" + c.id); t.id = "m_" + c.id; t.style.minHeight = "90px";
@@ -1142,6 +1161,28 @@ async function tabStaf(box) {
       var st = el("small"), b = el("span", s.auth_id ? "badge" : "badge w", s.auth_id ? "Ada PIN" : (s.kod_tamat && new Date(s.kod_tamat) > new Date() ? "Menunggu aktivasi" : "Belum cipta PIN"));
       st.appendChild(document.createTextNode(({ admin: "Admin", guru: "Guru", ppm: "PPM" })[s.peranan] + " "));
       st.appendChild(b); nm.appendChild(st); row.appendChild(nm);
+      var ed = el("button", "btn2", "Sunting");
+      ed.onclick = function () {
+        row.innerHTML = ""; row.style.display = "block";
+        var ni = el("input"), ps = null, sv = el("button", "btn2", "Simpan"), bt = el("button", "btn2", "Batal"), ac = el("div", "act");
+        ni.value = s.nama; ni.setAttribute("aria-label", "Nama"); ni.autocomplete = "off"; row.appendChild(ni);
+        if (s.peranan !== "admin") {
+          ps = el("select"); ps.setAttribute("aria-label", "Peranan"); ps.style.marginTop = "6px";
+          [["guru", "Guru"], ["ppm", "PPM"]].forEach(function (x) { var o = el("option", null, x[1]); o.value = x[0]; if (x[0] === s.peranan) o.selected = true; ps.appendChild(o); });
+          row.appendChild(ps);
+        }
+        ac.style.marginTop = "6px"; ac.appendChild(sv); ac.appendChild(bt); row.appendChild(ac);
+        bt.onclick = function () { muat(); };
+        sv.onclick = async function () {
+          var n2 = ni.value.replace(/\s+/g, " ").trim(); if (n2.length < 3) { toast("Nama terlalu pendek"); return; }
+          var up = { nama: n2 }; if (ps) up.peranan = ps.value;
+          sv.disabled = true; var u = await sb.from("staf").update(up).eq("id", s.id);
+          if (u.error) { toast("Gagal menyimpan"); sv.disabled = false; return; }
+          if (s.id === ME.id) ME.nama = n2; toast("Maklumat dikemas kini"); muat();
+        };
+        ni.focus();
+      };
+      row.appendChild(ed);
       if (s.peranan !== "admin") {
         var act = el("div", "act"), k = el("button", "btn2", s.auth_id ? "Set semula PIN" : "Jana kod"), p = el("button", "btn2 no", "PADAM"), n = 0;
         k.onclick = async function () {
