@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>HSE MySCHOOL PPKI SMK Selinsing</title>
 <meta name="theme-color" content="#0a1236">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="MySCHOOL">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;600;700&display=swap">
 <style>
@@ -112,11 +118,28 @@ var LOGO = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHAAAABwCAYAAADG4PRLAA
 (function () { var l = document.createElement("link"); l.rel = "icon"; l.href = LOGO; document.head.appendChild(l); })();
 var sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 var app = document.getElementById("app"), ME = null, TAB = "dashboard";
+(function () { var t = new URLSearchParams(location.search).get("tab"); if (["dashboard", "retan", "kurikulum", "hem", "koko", "kewangan"].indexOf(t) > -1) TAB = t; })();
+var DIP = null;
+window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); DIP = e; if (ME && TAB === "dashboard") renderApp(); });
+window.addEventListener("appinstalled", function () { DIP = null; });
+function kadPasang(box) {
+  var sa = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || navigator.standalone, tutup = false;
+  try { tutup = localStorage.getItem("pasang_tutup") === "1"; } catch (e) {}
+  var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  if (sa || tutup || (!DIP && !ios)) return;
+  var c = el("div", "card"); c.appendChild(el("h2", null, "Pasang MySCHOOL pada telefon"));
+  if (DIP) {
+    c.appendChild(el("p", "sub", "Buka terus daripada skrin utama seperti aplikasi biasa."));
+    var b = el("button", "btn", "Pasang aplikasi"); b.onclick = async function () { DIP.prompt(); try { await DIP.userChoice; } catch (e) {} DIP = null; renderApp(); }; c.appendChild(b);
+  } else c.appendChild(el("p", "sub", "Tekan butang Kongsi pada Safari, kemudian pilih Tambah ke Skrin Utama."));
+  var x = el("button", "btn2", "Tutup"); x.style.cssText = "width:100%;margin-top:8px";
+  x.onclick = function () { try { localStorage.setItem("pasang_tutup", "1"); } catch (e) {} c.remove(); }; c.appendChild(x); box.appendChild(c);
+}
 
 function banner(besar) {
   var h = el("div", "hdr" + (besar ? " besar" : "")), im = el("img"), t = el("div");
   im.src = LOGO; im.alt = "Logo SMK Selinsing"; im.width = besar ? 92 : 48; im.height = besar ? 92 : 48;
-  t.appendChild(el("div", "hn", "HSE MySCHOOL")); t.appendChild(el("div", "hs", "PPKI SMK Selinsing \u00b7 Versi 12"));
+  t.appendChild(el("div", "hn", "HSE MySCHOOL")); t.appendChild(el("div", "hs", "PPKI SMK Selinsing \u00b7 Versi 13"));
   h.appendChild(im); h.appendChild(t); return h;
 }
 function el(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
@@ -299,6 +322,7 @@ async function tabDashboard(box) {
   var hr = await sb.from("hari_retan").select("*").gte("tarikh", mula);
   var ks = await sb.from("keberadaan_staf").select("staf_id,alasan").eq("tarikh", hari);
   box.innerHTML = "";
+  kadPasang(box);
   var mur = {}, kel = {}, stf = {};
   ref.kelas.forEach(function (c) { kel[c.id] = c.nama; });
   ref.murid.forEach(function (m) { mur[m.id] = m; });
@@ -1272,6 +1296,7 @@ async function tabStaf(box) {
   muat(); muatReg(); muatPend();
 }
 
+if ("serviceWorker" in navigator) window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
 mula();
 </script>
 </body>
