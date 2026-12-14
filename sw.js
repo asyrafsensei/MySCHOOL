@@ -1,6 +1,6 @@
 // Service worker HSE MySCHOOL: membolehkan pemasangan sebagai aplikasi.
 // Halaman sentiasa diambil daripada rangkaian dahulu supaya versi terbaharu digunakan.
-var VER = "myschool-v13";
+var VER = "myschool-v14";
 var SHELL = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
 
 self.addEventListener("install", function (e) {

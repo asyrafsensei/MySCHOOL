@@ -139,7 +139,7 @@ function kadPasang(box) {
 function banner(besar) {
   var h = el("div", "hdr" + (besar ? " besar" : "")), im = el("img"), t = el("div");
   im.src = LOGO; im.alt = "Logo SMK Selinsing"; im.width = besar ? 92 : 48; im.height = besar ? 92 : 48;
-  t.appendChild(el("div", "hn", "HSE MySCHOOL")); t.appendChild(el("div", "hs", "PPKI SMK Selinsing \u00b7 Versi 13"));
+  t.appendChild(el("div", "hn", "HSE MySCHOOL")); t.appendChild(el("div", "hs", "PPKI SMK Selinsing \u00b7 Versi 14"));
   h.appendChild(im); h.appendChild(t); return h;
 }
 function el(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
@@ -336,8 +336,8 @@ async function tabDashboard(box) {
   (hr.data || []).forEach(function (r) { if (r.dihantar) tarikhRekod[r.tarikh] = true; });
   var today = (hr.data || []).filter(function (r) { return r.tarikh === hari; })[0] || {};
   var abToday = abHari[hari] || [], wakil = (kh.data || []).filter(function (r) { return r.tarikh === hari && mur[r.murid_id] && hw(r.sebab); }).length;
-  var gpki = ref.staf.filter(function (s) { return s.peranan === "guru" || s.peranan === "admin"; }), ppm = ref.staf.filter(function (s) { return s.peranan === "ppm"; });
-  var ksd = ks.data || [], gAb = ksd.filter(function (r) { return stf[r.staf_id] && stf[r.staf_id].peranan !== "ppm"; }).length, pAb = ksd.filter(function (r) { return stf[r.staf_id] && stf[r.staf_id].peranan === "ppm"; }).length;
+  var gpki = ref.staf.filter(function (s) { return s.peranan === "guru"; }), ppm = ref.staf.filter(function (s) { return s.peranan === "ppm"; });
+  var ksd = ks.data || [], gAb = ksd.filter(function (r) { return stf[r.staf_id] && stf[r.staf_id].peranan === "guru"; }).length, pAb = ksd.filter(function (r) { return stf[r.staf_id] && stf[r.staf_id].peranan === "ppm"; }).length;
 
   var c1 = el("div", "card"); box.appendChild(c1);
   c1.appendChild(el("h2", null, hariPanjang(hari)));
@@ -380,7 +380,7 @@ async function tabDashboard(box) {
 async function tabRetan(box) {
   box.appendChild(el("p", "sub", "Memuatkan..."));
   var ref = await muatRef(), tarikh = ymd(new Date());
-  var gpki = ref.staf.filter(function (s) { return s.peranan === "guru" || s.peranan === "admin"; });
+  var gpki = ref.staf.filter(function (s) { return s.peranan === "guru"; });
   var ppm = ref.staf.filter(function (s) { return s.peranan === "ppm"; });
   var D = { hari: {}, ab: {}, sf: {} };
   function nmStaf(id) { var s = ref.staf.filter(function (x) { return x.id === id; })[0]; return s ? s.nama : null; }
@@ -692,7 +692,7 @@ async function tabKoko(box) {
       s.onchange = function () { PF.murid[id] = s.value; }; r.appendChild(el("span", "nm", m.nama)); r.appendChild(s); c.appendChild(r);
     });
     var gl = el("label", null, "Guru pembimbing (pilihan)"); gl.style.marginTop = "12px"; c.appendChild(gl); var gw = el("div", "chips"); c.appendChild(gw);
-    X.staf.filter(function (s) { return s.peranan !== "ppm"; }).forEach(function (s) {
+    X.staf.filter(function (s) { return s.peranan === "guru"; }).forEach(function (s) {
       var on = PF.guru.indexOf(s.id) > -1, b = el("button", "chip", s.nama); if (!on) { b.style.borderColor = "var(--line)"; b.style.background = "var(--bg)"; b.style.color = "var(--mut)"; }
       b.onclick = function () { var i = PF.guru.indexOf(s.id); if (i > -1) PF.guru.splice(i, 1); else PF.guru.push(s.id); paparan(); }; gw.appendChild(b);
     });
