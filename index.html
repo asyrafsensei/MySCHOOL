@@ -139,7 +139,7 @@ function kadPasang(box) {
 function banner(besar) {
   var h = el("div", "hdr" + (besar ? " besar" : "")), im = el("img"), t = el("div");
   im.src = LOGO; im.alt = "Logo SMK Selinsing"; im.width = besar ? 92 : 48; im.height = besar ? 92 : 48;
-  t.appendChild(el("div", "hn", "HSE MySCHOOL")); t.appendChild(el("div", "hs", "PPKI SMK Selinsing \u00b7 Versi 14"));
+  t.appendChild(el("div", "hn", "HSE MySCHOOL")); t.appendChild(el("div", "hs", "PPKI SMK Selinsing \u00b7 Versi 15"));
   h.appendChild(im); h.appendChild(t); return h;
 }
 function el(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
@@ -307,7 +307,7 @@ function kongsi(t, via) {
 }
 
 async function muatRef() {
-  var k = await sb.from("kelas").select("id,nama,urutan").order("urutan");
+  var k = await sb.from("kelas").select("id,nama,urutan").eq("aktif", true).order("urutan");
   var m = await sb.from("murid").select("id,nama,kelas_id").eq("aktif", true).order("nama");
   var s = await sb.from("senarai_staf").select("id,nama,peranan").eq("aktif", true).order("nama");
   return { kelas: k.data || [], murid: m.data || [], staf: s.data || [] };
@@ -552,7 +552,7 @@ function pilihan(label, id, opts, val, fn, kosong) {
 
 async function muatKoko() {
   var r = await Promise.all([
-    sb.from("kelas").select("id,nama,urutan").order("urutan"),
+    sb.from("kelas").select("id,nama,urutan").eq("aktif", true).order("urutan"),
     sb.from("murid").select("id,nama,kelas_id").eq("aktif", true).order("nama"),
     sb.from("unit_koko").select("id,jenis,nama").eq("aktif", true).order("nama"),
     sb.from("keahlian").select("id,murid_id,unit_id,tahun,jawatan"),
@@ -962,7 +962,7 @@ var RU = { unit: "kvsroti", f: { tarikh: "", tajuk: "", tempat: "", masa: "", ob
 async function tabRuang(box, ruang) {
   var RG = ruang || RUANG; if (!RG.some(function (x) { return x[0] === RU.unit; })) RU.unit = RG[0][0];
   box.appendChild(el("p", "sub", "Memuatkan..."));
-  var r = await Promise.all([sb.from("unit_rekod").select("*").eq("unit", RU.unit).order("tarikh", { ascending: false }), sb.from("kelas").select("id,nama,urutan").order("urutan"), sb.from("murid").select("id,nama,kelas_id").eq("aktif", true).order("nama")]);
+  var r = await Promise.all([sb.from("unit_rekod").select("*").eq("unit", RU.unit).order("tarikh", { ascending: false }), sb.from("kelas").select("id,nama,urutan").eq("aktif", true).order("urutan"), sb.from("murid").select("id,nama,kelas_id").eq("aktif", true).order("nama")]);
   box.innerHTML = "";
   if (r[0].error) { box.appendChild(el("p", "err", "Tidak dapat memuatkan rekod: " + r[0].error.message)); return; }
   var rek = r[0].data, kelas = r[1].data || [], mur = r[2].data || [], body = el("div"); box.appendChild(body);
@@ -1015,7 +1015,7 @@ var STATUSKES = ["Baharu", "Dalam tindakan", "Selesai"];
 var KF = { disiplin: { murid: "", tarikh: "", kategori: "", butiran: "", tindakan: "", status: "Baharu" }, kebajikan: { murid: "", tarikh: "", kategori: "", butiran: "", tindakan: "", status: "Baharu" } };
 async function tabKes(box, jenis) {
   box.appendChild(el("p", "sub", "Memuatkan..."));
-  var r = await Promise.all([sb.from("kes_murid").select("*").eq("jenis", jenis).order("tarikh", { ascending: false }), sb.from("kelas").select("id,nama,urutan").order("urutan"), sb.from("murid").select("id,nama,kelas_id").eq("aktif", true).order("nama")]);
+  var r = await Promise.all([sb.from("kes_murid").select("*").eq("jenis", jenis).order("tarikh", { ascending: false }), sb.from("kelas").select("id,nama,urutan").eq("aktif", true).order("urutan"), sb.from("murid").select("id,nama,kelas_id").eq("aktif", true).order("nama")]);
   box.innerHTML = "";
   if (r[0].error) { box.appendChild(el("p", "err", "Tidak dapat memuatkan rekod: " + r[0].error.message + ". Pastikan SQL 08 sudah dijalankan.")); return; }
   var K = r[0].data, kelas = r[1].data || [], mur = r[2].data || [], F = KF[jenis], tajuk = jenis === "disiplin" ? "Disiplin murid" : "Kebajikan murid";
@@ -1070,7 +1070,7 @@ var JENISOKU = ["Penglihatan", "Pendengaran", "Fizikal", "Pertuturan", "Masalah 
 async function tabProfil(box) {
   if (!(ME.peranan === "admin" || ME.akses_profil)) { var c0 = el("div", "card"); box.appendChild(c0); c0.appendChild(el("h2", null, "Data murid")); c0.appendChild(el("p", "sub", "Akses dihadkan. Minta Admin memberi akses data murid kepada anda dalam tab Staf.")); return; }
   box.appendChild(el("p", "sub", "Memuatkan..."));
-  var r = await Promise.all([sb.from("kelas").select("id,nama,urutan").order("urutan"), sb.from("murid").select("id,nama,kelas_id").eq("aktif", true).order("nama"), sb.from("murid_profil").select("*")]);
+  var r = await Promise.all([sb.from("kelas").select("id,nama,urutan").eq("aktif", true).order("urutan"), sb.from("murid").select("id,nama,kelas_id").eq("aktif", true).order("nama"), sb.from("murid_profil").select("*")]);
   box.innerHTML = "";
   if (r[2].error) { box.appendChild(el("p", "err", "Tidak dapat memuatkan data murid: " + r[2].error.message + ". Pastikan SQL 08 sudah dijalankan.")); return; }
   var kelas = r[0].data || [], mur = r[1].data || [], P = r[2].data || [], body = el("div"); box.appendChild(body);
@@ -1114,9 +1114,97 @@ async function tabProfil(box) {
 // ================= URUS MURID (ADMIN) =================
 async function tabMurid(box) {
   box.appendChild(el("p", "sub", "Memuatkan..."));
-  var k = await sb.from("kelas").select("id,nama,urutan").order("urutan");
+  var k = await sb.from("kelas").select("id,nama,urutan,aktif").order("urutan");
   var m = await sb.from("murid").select("id,nama,kelas_id,aktif").order("nama");
   box.innerHTML = "";
+  if (k.error) { box.appendChild(el("p", "err", "Tidak dapat memuatkan kelas: " + k.error.message + ". Pastikan SQL 10 sudah dijalankan.")); return; }
+  var SEMUA = k.data || [], KA = SEMUA.filter(function (c) { return c.aktif !== false; }), KH = SEMUA.filter(function (c) { return c.aktif === false; });
+  var AM = (m.data || []).filter(function (x) { return x.aktif; });
+  k.data = KA;
+  function bil(id) { return AM.filter(function (x) { return x.kelas_id === id; }).length; }
+  function namaAda(n, kecuali) { return SEMUA.some(function (c) { return c.id !== kecuali && c.nama.toLowerCase() === n.toLowerCase(); }); }
+
+  // ---- Urus kelas ----
+  var ck = el("div", "card"); box.appendChild(ck); ck.appendChild(el("h2", null, "Urus kelas"));
+  ck.appendChild(el("p", "sub", "Tukar nama kelas atau susunan, atau tambah kelas baharu. Kelas hanya boleh disembunyikan jika tiada murid aktif di dalamnya."));
+  KA.forEach(function (c) {
+    var r = el("div", "row"), nm = el("div", "nm"); nm.appendChild(document.createTextNode(c.nama)); nm.appendChild(el("small", null, bil(c.id) + " murid aktif \u00b7 susunan " + c.urutan)); r.appendChild(nm);
+    var ed = el("button", "btn2", "Sunting"); r.appendChild(ed); ck.appendChild(r);
+    ed.onclick = function () {
+      r.innerHTML = ""; r.style.display = "block";
+      var ni = el("input"), ui = el("input"), sv = el("button", "btn2", "Simpan"), bt = el("button", "btn2", "Batal"), hd = el("button", "btn2 no", "Sembunyikan kelas"), ac = el("div", "act");
+      ni.value = c.nama; ni.setAttribute("aria-label", "Nama kelas"); ni.autocomplete = "off";
+      ui.type = "number"; ui.value = c.urutan; ui.setAttribute("aria-label", "Susunan"); ui.style.marginTop = "6px";
+      ac.style.marginTop = "6px"; ac.appendChild(sv); ac.appendChild(bt); ac.appendChild(hd);
+      r.appendChild(ni); r.appendChild(ui); r.appendChild(ac);
+      bt.onclick = function () { renderApp(); };
+      sv.onclick = async function () {
+        var n2 = ni.value.replace(/\s+/g, " ").trim(); if (n2.length < 2) { toast("Nama kelas terlalu pendek"); return; }
+        if (namaAda(n2, c.id)) { toast("Nama kelas sudah wujud"); return; }
+        sv.disabled = true; var u = await sb.from("kelas").update({ nama: n2, urutan: parseInt(ui.value) || 0 }).eq("id", c.id);
+        if (u.error) { toast("Gagal menyimpan"); sv.disabled = false; return; } toast("Kelas dikemas kini"); renderApp();
+      };
+      hd.onclick = async function () {
+        if (bil(c.id) > 0) { toast("Pindahkan semua murid keluar daripada kelas ini dahulu"); return; }
+        hd.disabled = true; var u = await sb.from("kelas").update({ aktif: false }).eq("id", c.id);
+        if (u.error) { toast("Gagal menyembunyikan"); hd.disabled = false; return; } toast("Kelas disembunyikan"); renderApp();
+      };
+      ni.focus();
+    };
+  });
+  var tl = el("label", null, "Tambah kelas baharu"), ti = el("input"), ta = el("button", "btn", "+ Kelas");
+  tl.setAttribute("for", "kls_baru"); ti.id = "kls_baru"; ti.autocomplete = "off"; ti.placeholder = "Contoh: 2 PKKS ARIF"; tl.style.marginTop = "12px";
+  ck.appendChild(tl); ck.appendChild(ti); ck.appendChild(ta);
+  ta.onclick = async function () {
+    var n = ti.value.replace(/\s+/g, " ").trim(); if (n.length < 2) { toast("Masukkan nama kelas"); return; }
+    if (namaAda(n)) { toast("Nama kelas sudah wujud"); return; }
+    ta.disabled = true; var mx = SEMUA.reduce(function (a, c) { return Math.max(a, c.urutan || 0); }, 0);
+    var u = await sb.from("kelas").insert({ nama: n, urutan: mx + 1 }); if (u.error) { toast("Gagal menambah kelas"); ta.disabled = false; return; }
+    toast("Kelas ditambah"); renderApp();
+  };
+  if (KH.length) {
+    var hh = el("h2", null, "Kelas disembunyikan"); hh.style.marginTop = "16px"; ck.appendChild(hh);
+    KH.forEach(function (c) {
+      var r = el("div", "row"), b = el("button", "btn2", "Aktifkan semula"); r.appendChild(el("span", "nm", c.nama)); r.appendChild(b); ck.appendChild(r);
+      b.onclick = async function () { b.disabled = true; var u = await sb.from("kelas").update({ aktif: true }).eq("id", c.id); if (u.error) { toast("Gagal mengaktifkan"); b.disabled = false; return; } toast("Kelas diaktifkan"); renderApp(); };
+    });
+  }
+
+  // ---- Naik kelas serentak ----
+  var cn = el("div", "card"); box.appendChild(cn); cn.appendChild(el("h2", null, "Naik kelas tahun baharu"));
+  cn.appendChild(el("p", "sub", "Tetapkan kelas baharu bagi setiap kelas, dan semua murid di dalamnya dipindahkan serentak. Cipta kelas baharu dahulu jika perlu. Pilih Tamat sekolah bagi murid yang tidak lagi bersama PPKI (rekod lama mereka kekal). Murid tertentu boleh diubah kemudian melalui butang Sunting."));
+  var CN = {}, adaKelas = KA.filter(function (c) { return bil(c.id) > 0; });
+  if (!adaKelas.length) cn.appendChild(el("p", "sub", "Tiada murid aktif."));
+  adaKelas.forEach(function (c) {
+    var l = el("label", null, c.nama + " (" + bil(c.id) + " murid) pindah ke:"), s = el("select"); l.setAttribute("for", "nk_" + c.id); s.id = "nk_" + c.id;
+    var o0 = el("option", null, "Kekal di kelas ini"); o0.value = "kekal"; s.appendChild(o0);
+    KA.filter(function (x) { return x.id !== c.id; }).forEach(function (x) { var o = el("option", null, x.nama); o.value = x.id; s.appendChild(o); });
+    var ot = el("option", null, "Tamat sekolah (keluarkan daripada senarai aktif)"); ot.value = "tamat"; s.appendChild(ot);
+    s.onchange = function () { CN[c.id] = s.value; ls.textContent = ""; go.textContent = "Laksanakan naik kelas"; sah = false; };
+    cn.appendChild(l); cn.appendChild(s);
+  });
+  var ls = el("p", "sub"), go = el("button", "btn", "Laksanakan naik kelas"), sah = false; ls.style.marginTop = "10px";
+  cn.appendChild(ls); if (adaKelas.length) cn.appendChild(go);
+  go.onclick = async function () {
+    var jobs = [], jum = 0, nama = function (id) { var c = SEMUA.filter(function (x) { return x.id === id; })[0]; return c ? c.nama : ""; };
+    adaKelas.forEach(function (c) {
+      var t = CN[c.id] || "kekal"; if (t === "kekal") return;
+      var ids = AM.filter(function (x) { return x.kelas_id === c.id; }).map(function (x) { return x.id; });
+      if (ids.length) { jobs.push({ ids: ids, t: t, dari: c.nama }); jum += ids.length; }
+    });
+    if (!jobs.length) { toast("Tiada perubahan dipilih"); return; }
+    if (!sah) {
+      sah = true; ls.textContent = jobs.map(function (j) { return j.dari + " (" + j.ids.length + ") ke " + (j.t === "tamat" ? "Tamat sekolah" : nama(j.t)); }).join(". ") + ".";
+      go.textContent = "Sahkan: pindahkan " + jum + " murid"; return;
+    }
+    go.disabled = true;
+    for (var i = 0; i < jobs.length; i++) {
+      var j = jobs[i], u = j.t === "tamat" ? await sb.from("murid").update({ aktif: false }).in("id", j.ids) : await sb.from("murid").update({ kelas_id: j.t }).in("id", j.ids);
+      if (u.error) { toast("Gagal memindahkan murid " + j.dari); go.disabled = false; return; }
+    }
+    toast(jum + " murid dipindahkan"); renderApp();
+  };
+
   box.appendChild(el("p", "sub", "Tambah murid mengikut kelas. Murid yang dibuang tidak lagi muncul dalam retan, tetapi rekod lama mereka kekal."));
   (k.data || []).forEach(function (c) {
     var ms = (m.data || []).filter(function (x) { return x.kelas_id === c.id && x.aktif; });
