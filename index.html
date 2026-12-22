@@ -118,7 +118,7 @@ var LOGO = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHAAAABwCAYAAADG4PRLAA
 (function () { var l = document.createElement("link"); l.rel = "icon"; l.href = LOGO; document.head.appendChild(l); })();
 var sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 var app = document.getElementById("app"), ME = null, TAB = "dashboard";
-(function () { var t = new URLSearchParams(location.search).get("tab"); if (["dashboard", "retan", "kurikulum", "hem", "koko", "kewangan"].indexOf(t) > -1) TAB = t; })();
+(function () { var t = new URLSearchParams(location.search).get("tab"); if (["profil", "kalendar", "dashboard", "retan", "kurikulum", "hem", "koko", "kewangan"].indexOf(t) > -1) TAB = t; })();
 var DIP = null;
 window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); DIP = e; if (ME && TAB === "dashboard") renderApp(); });
 window.addEventListener("appinstalled", function () { DIP = null; });
@@ -139,7 +139,7 @@ function kadPasang(box) {
 function banner(besar) {
   var h = el("div", "hdr" + (besar ? " besar" : "")), im = el("img"), t = el("div");
   im.src = LOGO; im.alt = "Logo SMK Selinsing"; im.width = besar ? 92 : 48; im.height = besar ? 92 : 48;
-  t.appendChild(el("div", "hn", "HSE MySCHOOL")); t.appendChild(el("div", "hs", "PPKI SMK Selinsing \u00b7 Versi 15"));
+  t.appendChild(el("div", "hn", "HSE MySCHOOL")); t.appendChild(el("div", "hs", "PPKI SMK Selinsing \u00b7 Versi 16"));
   h.appendChild(im); h.appendChild(t); return h;
 }
 function el(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
@@ -182,6 +182,7 @@ async function loadMe() {
 async function showLogin(idx) {
   app.innerHTML = "";
   app.appendChild(banner(true));
+  var memoBox = el("div"); app.appendChild(memoBox); memoUmum(memoBox);
   var card = el("div", "card"); app.appendChild(card);
   var senarai;
   card.appendChild(el("p", "sub", "Memuatkan senarai..."));
@@ -270,7 +271,7 @@ function renderApp() {
   var w = el("div", "who"), t = el("span", null, "Masuk sebagai " + ME.nama + (ME.peranan === "admin" ? "" : " (" + (ME.peranan === "guru" ? "Guru" : "PPM") + ")"));
   var out = el("button", "btn2", "Keluar"); out.onclick = async function () { await sb.auth.signOut(); ME = null; showLogin(); };
   w.appendChild(t); w.appendChild(out); app.appendChild(w);
-  var tabs = [["dashboard", "Dashboard"], ["retan", "Retan harian"], ["kurikulum", "Kurikulum"], ["hem", "HEM"], ["koko", "Kokurikulum"], ["kewangan", "Kewangan"]]; if (ME.peranan === "admin") { tabs.push(["murid", "Murid"]); tabs.push(["staf", "Staf"]); }
+  var tabs = [["profil", "Profil"], ["dashboard", "Dashboard"], ["retan", "Retan harian"], ["kalendar", "Kalendar"], ["kurikulum", "Kurikulum"], ["hem", "HEM"], ["koko", "Kokurikulum"], ["kewangan", "Kewangan"]]; if (ME.peranan === "admin") { tabs.push(["murid", "Murid"]); tabs.push(["staf", "Staf"]); }
   var nav = el("nav"); app.appendChild(nav);
   var body = el("div"); app.appendChild(body);
   tabs.forEach(function (x) {
@@ -278,7 +279,163 @@ function renderApp() {
     b.onclick = function () { TAB = x[0]; renderApp(); }; nav.appendChild(b);
   });
   var adm = ME.peranan === "admin";
-  if (TAB === "staf" && adm) tabStaf(body); else if (TAB === "murid" && adm) tabMurid(body); else if (TAB === "retan") tabRetan(body); else if (TAB === "koko") tabKoko(body); else if (TAB === "kewangan") tabKewangan(body); else if (TAB === "kurikulum") tabKurikulum(body); else if (TAB === "hem") tabHEM(body); else tabDashboard(body);
+  if (TAB === "profil") tabSaya(body); else if (TAB === "kalendar") tabKalendar(body); else if (TAB === "staf" && adm) tabStaf(body); else if (TAB === "murid" && adm) tabMurid(body); else if (TAB === "retan") tabRetan(body); else if (TAB === "koko") tabKoko(body); else if (TAB === "kewangan") tabKewangan(body); else if (TAB === "kurikulum") tabKurikulum(body); else if (TAB === "hem") tabHEM(body); else tabDashboard(body);
+}
+
+// ================= PROFIL SAYA =================
+var PFL = [["nama_penuh", "Nama penuh", "text"], ["nama_panggilan", "Nama panggilan", "text"], ["alamat", "Alamat", "area"], ["no_tel", "No. telefon", "tel"], ["tarikh_mula", "Tarikh mula perkhidmatan", "date"], ["jawatan", "Jawatan / gred", "text"], ["opsyen", "Opsyen / pengkhususan", "text"], ["subjek", "Subjek diajar", "area"], ["kelas_diampu", "Kelas diampu", "text"], ["nama_sekolah", "Nama sekolah", "text"], ["kod_sekolah", "Kod sekolah", "text"], ["kecemasan_nama", "Waris kecemasan (nama dan hubungan)", "text"], ["kecemasan_tel", "No. telefon waris", "tel"]];
+function gambarKecil(file) {
+  return new Promise(function (res) {
+    var r = new FileReader(); r.onerror = function () { res(null); };
+    r.onload = function () {
+      var im = new Image(); im.onerror = function () { res(null); };
+      im.onload = function () {
+        var s = Math.min(im.width, im.height), c = document.createElement("canvas"); c.width = c.height = 320;
+        c.getContext("2d").drawImage(im, (im.width - s) / 2, (im.height - s) / 2, s, s, 0, 0, 320, 320); res(c.toDataURL("image/jpeg", 0.8));
+      }; im.src = r.result;
+    }; r.readAsDataURL(file);
+  });
+}
+function gambarBulat(src) { var im = el("img"); im.src = src; im.alt = "Gambar profil"; im.style.cssText = "display:block;width:120px;height:120px;border-radius:50%;margin:0 auto 10px;border:3px solid var(--gold)"; return im; }
+async function tabSaya(box) {
+  box.appendChild(el("p", "sub", "Memuatkan..."));
+  var id = ME.id, r = await sb.from("profil_staf").select("*").eq("staf_id", id).maybeSingle();
+  box.innerHTML = "";
+  if (r.error) { box.appendChild(el("p", "err", "Tidak dapat memuatkan profil: " + r.error.message + ". Pastikan SQL 08 sudah dijalankan.")); return; }
+  var F = r.data || { nama_penuh: ME.nama, nama_sekolah: "SMK Selinsing" }, gambar = F.gambar || "", ctl = {};
+  var c = el("div", "card"); box.appendChild(c); c.appendChild(el("h2", null, "Profil saya"));
+  var gw = el("div"); c.appendChild(gw); function lukis() { gw.innerHTML = ""; if (gambar) gw.appendChild(gambarBulat(gambar)); } lukis();
+  var fl = el("label", null, "Gambar"), fi = el("input"); fl.setAttribute("for", "pf_g"); fi.id = "pf_g"; fi.type = "file"; fi.accept = "image/*";
+  fi.onchange = async function () { if (!fi.files[0]) return; var g = await gambarKecil(fi.files[0]); if (!g) { toast("Gambar tidak dapat dibaca"); return; } gambar = g; lukis(); };
+  c.appendChild(fl); c.appendChild(fi);
+  PFL.forEach(function (d) {
+    var l = el("label", null, d[1]), i = el(d[2] === "area" ? "textarea" : "input"); l.setAttribute("for", "pf_" + d[0]); i.id = "pf_" + d[0]; if (d[2] !== "area") i.type = d[2];
+    i.value = F[d[0]] || ""; ctl[d[0]] = i; c.appendChild(l); c.appendChild(i);
+  });
+  var sv = el("button", "btn", "Simpan profil"); c.appendChild(sv);
+  sv.onclick = async function () {
+    var row = { staf_id: id, gambar: gambar || null, dikemas: new Date().toISOString() };
+    PFL.forEach(function (d) { row[d[0]] = ctl[d[0]].value.trim() || null; });
+    sv.disabled = true; var x = await sb.from("profil_staf").upsert(row); sv.disabled = false;
+    toast(x.error ? "Gagal menyimpan profil" : "Profil disimpan");
+  };
+  c.appendChild(el("p", "sub", "Hanya anda boleh menyunting profil ini. Admin boleh melihatnya.")).style.marginTop = "8px";
+  if (ME.peranan !== "admin") return;
+  var a = await Promise.all([sb.from("profil_staf").select("*").order("nama_penuh"), sb.from("senarai_staf").select("id,nama").eq("aktif", true)]);
+  var aktif = {}; (a[1].data || []).forEach(function (s) { aktif[s.id] = s.nama; });
+  var lain = (a[0].data || []).filter(function (p) { return p.staf_id !== id && aktif[p.staf_id]; });
+  var c2 = el("div", "card"); box.appendChild(c2); c2.appendChild(el("h2", null, "Profil guru dan PPM"));
+  if (!lain.length) { c2.appendChild(el("p", "sub", "Belum ada profil diisi.")); return; }
+  var lihat = el("div"), p = pilihan("Pilih staf", "pf_s", lain.map(function (x) { return [x.staf_id, aktif[x.staf_id]]; }), "", function (v) {
+    lihat.innerHTML = ""; var x = lain.filter(function (q) { return q.staf_id === v; })[0]; if (!x) return;
+    if (x.gambar) lihat.appendChild(gambarBulat(x.gambar));
+    lihat.appendChild(tbl(["Perkara", "Maklumat"], PFL.map(function (d) { return [d[1], x[d[0]] || "-"]; })));
+  }, "Pilih nama");
+  c2.appendChild(p[0]); c2.appendChild(p[1]); c2.appendChild(lihat);
+}
+
+// ================= KALENDAR / DIARI =================
+var KL2 = { bulan: null, hari: "" };
+function dua(n) { return String(n).padStart(2, "0"); }
+function masaAcara(m) {
+  var d = m.tarikh.replace(/-/g, "");
+  if (!m.masa) { var e = tkh(m.tarikh); e.setDate(e.getDate() + 1); return { penuh: true, a: d, b: ymd(e).replace(/-/g, "") }; }
+  var s = tkh(m.tarikh), t = m.masa.split(":"); s.setHours(+t[0], +t[1]); var f = new Date(s.getTime() + 3600000);
+  function g(x) { return ymd(x).replace(/-/g, "") + "T" + dua(x.getHours()) + dua(x.getMinutes()) + "00"; }
+  return { penuh: false, a: g(s), b: g(f) };
+}
+function teksIcs(v) { return String(v || "").replace(/\\/g, "\\\\").replace(/\r?\n/g, "\\n").replace(/([,;])/g, "\\$1"); }
+function muatIcs(list) {
+  var L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//MySCHOOL//PPKI SMKS//MS"], cap = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
+  list.forEach(function (m) {
+    var t = masaAcara(m), z = t.penuh ? ";VALUE=DATE:" : ";TZID=Asia/Kuala_Lumpur:";
+    L.push("BEGIN:VEVENT", "UID:" + m.id + "@myschool", "DTSTAMP:" + cap, "DTSTART" + z + t.a, "DTEND" + z + t.b, "SUMMARY:" + teksIcs(m.tajuk), "DESCRIPTION:" + teksIcs(m.catatan), "END:VEVENT");
+  });
+  L.push("END:VCALENDAR");
+  var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([L.join("\r\n")], { type: "text/calendar;charset=utf-8" })); a.download = "myschool-kalendar.ics";
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 3000);
+}
+function pautanGoogle(m) {
+  var t = masaAcara(m);
+  return "https://calendar.google.com/calendar/render?action=TEMPLATE&text=" + encodeURIComponent(m.tajuk) + "&dates=" + t.a + "/" + t.b + "&ctz=Asia/Kuala_Lumpur&details=" + encodeURIComponent(m.catatan || "");
+}
+function butiranMemo(m) { return hariPanjang(m.tarikh) + (m.masa ? ", " + m.masa.slice(0, 5) : "") + (m.catatan ? " - " + m.catatan : ""); }
+
+async function memoUmum(box) {
+  try {
+    var r = await sb.from("memo").select("id,tarikh,masa,tajuk,catatan").eq("papar", "umum").gte("tarikh", ymd(new Date())).order("tarikh").limit(5);
+    if (r.error || !r.data.length) return;
+    var c = el("div", "card"); c.appendChild(el("h2", null, "Memo dan acara akan datang"));
+    r.data.forEach(function (m) {
+      var q = el("div", "row"), n = el("div", "nm"); n.appendChild(el("b", null, m.tajuk)); n.appendChild(el("small", null, butiranMemo(m))); q.appendChild(n);
+      var b = el("button", "btn2", "Simpan"); b.setAttribute("aria-label", "Simpan ke kalendar telefon: " + m.tajuk); b.onclick = function () { muatIcs([m]); }; q.appendChild(b); c.appendChild(q);
+    });
+    box.appendChild(c);
+  } catch (e) {}
+}
+
+async function tabKalendar(box) {
+  box.appendChild(el("p", "sub", "Memuatkan..."));
+  var r = await sb.from("memo").select("*").order("tarikh").order("masa");
+  box.innerHTML = "";
+  if (r.error) { box.appendChild(el("p", "err", "Tidak dapat memuatkan kalendar: " + r.error.message + ". Pastikan SQL 08 sudah dijalankan.")); return; }
+  var A = r.data, hariIni = ymd(new Date()); if (!KL2.bulan) KL2.bulan = hariIni.slice(0, 7);
+  function segar() { box.innerHTML = ""; tabKalendar(box); }
+  var c = el("div", "card"), senarai = el("div"), form = el("div", "card"), tarikhIn;
+  box.appendChild(c); box.appendChild(senarai); box.appendChild(form);
+  function grid() {
+    c.innerHTML = "";
+    var y = +KL2.bulan.slice(0, 4), mo = +KL2.bulan.slice(5) - 1, h = el("div", "who"), kiri = el("button", "btn2", "\u2039"), kanan = el("button", "btn2", "\u203a");
+    function tukar(n) { var d = new Date(y, mo + n, 1); KL2.bulan = ymd(d).slice(0, 7); KL2.hari = ""; grid(); acara(); }
+    kiri.setAttribute("aria-label", "Bulan sebelumnya"); kanan.setAttribute("aria-label", "Bulan seterusnya"); kiri.onclick = function () { tukar(-1); }; kanan.onclick = function () { tukar(1); };
+    h.appendChild(kiri); h.appendChild(el("b", null, BLN[mo] + " " + y)); h.appendChild(kanan); c.appendChild(h);
+    var g = el("div"); g.style.cssText = "display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-top:10px;text-align:center"; c.appendChild(g);
+    HARI.forEach(function (x) { var s = el("small", null, x.slice(0, 3)); s.style.color = "var(--mut)"; g.appendChild(s); });
+    for (var k = 0; k < new Date(y, mo, 1).getDay(); k++) g.appendChild(el("span"));
+    for (var i = 1; i <= new Date(y, mo + 1, 0).getDate(); i++) (function (t, i) {
+      var ada = A.some(function (m) { return m.tarikh === t; }), b = el("button", "btn2", i + (ada ? " \u2022" : ""));
+      b.style.cssText = "padding:6px 0;min-width:0" + (t === hariIni ? ";border:2px solid var(--gold)" : "") + (t === KL2.hari ? ";background:var(--ac);color:var(--bg)" : "") + (ada ? ";font-weight:700" : "");
+      b.setAttribute("aria-label", hariPanjang(t) + (ada ? ", ada acara" : ""));
+      b.onclick = function () { KL2.hari = KL2.hari === t ? "" : t; tarikhIn.value = KL2.hari || hariIni; grid(); acara(); }; g.appendChild(b);
+    })(KL2.bulan + "-" + dua(i), i);
+  }
+  function acara() {
+    senarai.innerHTML = "";
+    var k = el("div", "card"), L = A.filter(function (m) { return KL2.hari ? m.tarikh === KL2.hari : m.tarikh.slice(0, 7) === KL2.bulan; });
+    k.appendChild(el("h2", null, KL2.hari ? hariPanjang(KL2.hari) : "Acara bulan ini"));
+    if (!L.length) k.appendChild(el("p", "sub", "Tiada memo."));
+    L.forEach(function (m) {
+      var q = el("div", "row"), n = el("div", "nm"), act = el("div", "act"); n.appendChild(el("b", null, m.tajuk)); n.appendChild(el("small", null, butiranMemo(m)));
+      n.appendChild(el("span", "badge", m.papar === "umum" ? "Umum" : m.papar === "staf" ? "Staf" : "Diari peribadi")); q.appendChild(n);
+      var t = el("button", "btn2", "Telefon"); t.onclick = function () { muatIcs([m]); }; act.appendChild(t);
+      var g = el("button", "btn2", "Google"); g.onclick = function () { window.open(pautanGoogle(m), "_blank"); }; act.appendChild(g);
+      if (m.oleh === ME.id || (ME.peranan === "admin" && m.papar !== "peribadi")) {
+        var d = el("button", "btn2 no", "Padam"), y = 0; d.onclick = async function () {
+          if (!y) { y = 1; d.textContent = "Pasti?"; setTimeout(function () { y = 0; d.textContent = "Padam"; }, 4000); return; }
+          var x = await sb.from("memo").delete().eq("id", m.id); if (x.error) { toast("Gagal memadam"); return; } segar();
+        }; act.appendChild(d);
+      }
+      q.appendChild(act); k.appendChild(q);
+    });
+    if (L.length) { var s = el("button", "btn2", "Simpan semua ke kalendar telefon"); s.style.width = "100%"; s.onclick = function () { muatIcs(L); }; k.appendChild(s); }
+    senarai.appendChild(k);
+  }
+  form.appendChild(el("h2", null, "Memo baharu"));
+  function f(id, t, type) { var l = el("label", null, t), i = el(type === "area" ? "textarea" : "input"); l.setAttribute("for", id); i.id = id; if (type !== "area") i.type = type; form.appendChild(l); form.appendChild(i); return i; }
+  var tj = f("km_j", "Tajuk", "text"); tarikhIn = f("km_t", "Tarikh", "date"); tarikhIn.value = KL2.hari || hariIni;
+  var ms = f("km_m", "Masa (pilihan)", "time"), ct = f("km_c", "Catatan", "area");
+  var pp = pilihan("Siapa boleh lihat", "km_p", [["peribadi", "Saya sahaja (diari)"], ["staf", "Guru dan PPM (selepas log masuk)"], ["umum", "Umum (dipapar sebelum log masuk)"]], "peribadi", function () {});
+  form.appendChild(pp[0]); form.appendChild(pp[1]);
+  form.appendChild(el("p", "sub", "Memo Umum boleh dibaca sesiapa sahaja. Jangan masukkan nama murid atau maklumat peribadi.")).style.marginTop = "6px";
+  var sv = el("button", "btn", "Simpan memo"); form.appendChild(sv);
+  sv.onclick = async function () {
+    if (!tj.value.trim() || !tarikhIn.value) { toast("Isi tajuk dan tarikh"); return; }
+    sv.disabled = true;
+    var x = await sb.from("memo").insert({ tajuk: tj.value.trim(), tarikh: tarikhIn.value, masa: ms.value || null, catatan: ct.value.trim() || null, papar: pp[1].value, oleh: ME.id });
+    if (x.error) { toast("Gagal menyimpan memo"); sv.disabled = false; return; }
+    KL2.bulan = tarikhIn.value.slice(0, 7); KL2.hari = ""; toast("Memo disimpan"); segar();
+  };
+  grid(); acara();
 }
 
 // ================= PEMBANTU RETAN =================
@@ -900,13 +1057,13 @@ function sub2(box, subs, st, render) {
 }
 var KUR = { sub: "minit" }, HEMS = { sub: "dis" };
 function tabKurikulum(box) {
-  sub2(box, [["minit", "Minit"], ["ruang", "KVS / PASM / RPI"], ["kew", "Kewangan"], ["murid", "Data murid"]], KUR, function (b) {
-    if (KUR.sub === "minit") tabMinit(b, "Kurikulum"); else if (KUR.sub === "ruang") tabRuang(b); else if (KUR.sub === "kew") tabKewangan(b, "Kurikulum"); else tabProfil(b);
+  sub2(box, [["minit", "Minit"], ["ruang", "KVS / PASM / RPI"], ["murid", "Data murid"]], KUR, function (b) {
+    if (KUR.sub === "minit") tabMinit(b, "Kurikulum"); else if (KUR.sub === "ruang") tabRuang(b); else tabProfil(b);
   });
 }
 function tabHEM(box) {
-  sub2(box, [["dis", "Disiplin"], ["keb", "Kebajikan"], ["lap", "Laporan"], ["kew", "Kewangan"]], HEMS, function (b) {
-    if (HEMS.sub === "dis") tabKes(b, "disiplin"); else if (HEMS.sub === "keb") tabKes(b, "kebajikan"); else if (HEMS.sub === "lap") tabRuang(b, [["hem", "Laporan HEM"]]); else tabKewangan(b, "HEM");
+  sub2(box, [["dis", "Disiplin"], ["keb", "Kebajikan"], ["lap", "Laporan"]], HEMS, function (b) {
+    if (HEMS.sub === "dis") tabKes(b, "disiplin"); else if (HEMS.sub === "keb") tabKes(b, "kebajikan"); else tabRuang(b, [["hem", "Laporan HEM"]]);
   });
 }
 
