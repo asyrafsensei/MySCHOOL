@@ -283,7 +283,8 @@ function renderApp() {
 }
 
 // ================= PROFIL SAYA =================
-var PFL = [["nama_penuh", "Nama penuh", "text"], ["nama_panggilan", "Nama panggilan", "text"], ["alamat", "Alamat", "area"], ["no_tel", "No. telefon", "tel"], ["tarikh_mula", "Tarikh mula perkhidmatan", "date"], ["jawatan", "Jawatan / gred", "text"], ["opsyen", "Opsyen / pengkhususan", "text"], ["subjek", "Subjek diajar", "area"], ["kelas_diampu", "Kelas diampu", "text"], ["nama_sekolah", "Nama sekolah", "text"], ["kod_sekolah", "Kod sekolah", "text"], ["kecemasan_nama", "Waris kecemasan (nama dan hubungan)", "text"], ["kecemasan_tel", "No. telefon waris", "tel"]];
+var TUGAS = ["PENYELARAS PENDIDIKAN KHAS", "PENOLONG KANAN PENDIDIKAN KHAS", "GURU KELAS", "GURU PENASIHAT"];
+var PFL = [["nama_penuh", "Nama penuh", "text"], ["nama_panggilan", "Nama panggilan", "text"], ["alamat", "Alamat", "area"], ["no_tel", "No. telefon", "tel"], ["tarikh_mula", "Tarikh mula perkhidmatan", "date"], ["jawatan", "Jawatan / gred", "text"], ["opsyen", "Opsyen / pengkhususan", "text"], ["subjek", "Subjek diajar", "area"], ["peranan_tugas", "Peranan", "peranan"], ["guru_kelas", "Guru kelas", "kelas"], ["nama_sekolah", "Nama sekolah", "text"], ["kod_sekolah", "Kod sekolah", "text"], ["kecemasan_nama", "Waris kecemasan (nama dan hubungan)", "text"], ["kecemasan_tel", "No. telefon waris", "tel"]];
 function gambarKecil(file) {
   return new Promise(function (res) {
     var r = new FileReader(); r.onerror = function () { res(null); };
@@ -300,6 +301,7 @@ function gambarBulat(src) { var im = el("img"); im.src = src; im.alt = "Gambar p
 async function tabSaya(box) {
   box.appendChild(el("p", "sub", "Memuatkan..."));
   var id = ME.id, r = await sb.from("profil_staf").select("*").eq("staf_id", id).maybeSingle();
+  var kr = await sb.from("kelas").select("nama").eq("aktif", true).order("urutan"), KLS = (kr.data || []).map(function (k) { return k.nama; });
   box.innerHTML = "";
   if (r.error) { box.appendChild(el("p", "err", "Tidak dapat memuatkan profil: " + r.error.message + ". Pastikan SQL 08 sudah dijalankan.")); return; }
   var F = r.data || { nama_penuh: ME.nama, nama_sekolah: "SMK Selinsing" }, gambar = F.gambar || "", ctl = {};
@@ -308,7 +310,26 @@ async function tabSaya(box) {
   var fl = el("label", null, "Gambar"), fi = el("input"); fl.setAttribute("for", "pf_g"); fi.id = "pf_g"; fi.type = "file"; fi.accept = "image/*";
   fi.onchange = async function () { if (!fi.files[0]) return; var g = await gambarKecil(fi.files[0]); if (!g) { toast("Gambar tidak dapat dibaca"); return; } gambar = g; lukis(); };
   c.appendChild(fl); c.appendChild(fi);
+  var blokGK;
+  function pilihBanyak(d) {
+    var w = el("div"), g = el("div", "chips"), set = String(F[d[0]] || "").split(", ").filter(Boolean), ops = (d[2] === "peranan" ? TUGAS : KLS).slice();
+    set.forEach(function (x) { if (ops.indexOf(x) < 0) ops.push(x); });
+    w.appendChild(el("label", null, d[1] + " (boleh pilih lebih daripada satu)")); w.appendChild(g);
+    ctl[d[0]] = { get value() { return set.join(", "); } };
+    function lukisCip() {
+      g.innerHTML = "";
+      ops.forEach(function (x) {
+        var on = set.indexOf(x) > -1, b = el("button", "chip", (on ? "\u2713 " : "") + x); b.type = "button"; b.setAttribute("aria-pressed", on);
+        if (!on) { b.style.borderColor = "var(--line)"; b.style.background = "var(--bg)"; }
+        b.onclick = function () { if (on) set.splice(set.indexOf(x), 1); else set.push(x); lukisCip(); if (d[0] === "peranan_tugas") blokGK.hidden = set.indexOf("GURU KELAS") < 0; };
+        g.appendChild(b);
+      });
+    }
+    lukisCip(); c.appendChild(w);
+    if (d[0] === "guru_kelas") { blokGK = w; w.hidden = String(F.peranan_tugas || "").split(", ").indexOf("GURU KELAS") < 0; }
+  }
   PFL.forEach(function (d) {
+    if (d[2] === "peranan" || d[2] === "kelas") { pilihBanyak(d); return; }
     var l = el("label", null, d[1]), i = el(d[2] === "area" ? "textarea" : "input"); l.setAttribute("for", "pf_" + d[0]); i.id = "pf_" + d[0]; if (d[2] !== "area") i.type = d[2];
     i.value = F[d[0]] || ""; ctl[d[0]] = i; c.appendChild(l); c.appendChild(i);
   });
@@ -316,6 +337,7 @@ async function tabSaya(box) {
   sv.onclick = async function () {
     var row = { staf_id: id, gambar: gambar || null, dikemas: new Date().toISOString() };
     PFL.forEach(function (d) { row[d[0]] = ctl[d[0]].value.trim() || null; });
+    if (!blokGK || blokGK.hidden) row.guru_kelas = null;
     sv.disabled = true; var x = await sb.from("profil_staf").upsert(row); sv.disabled = false;
     toast(x.error ? "Gagal menyimpan profil" : "Profil disimpan");
   };
