@@ -342,6 +342,7 @@ async function tabSaya(box) {
     toast(x.error ? "Gagal menyimpan profil" : "Profil disimpan");
   };
   c.appendChild(el("p", "sub", "Hanya anda boleh menyunting profil ini. Admin boleh melihatnya.")).style.marginTop = "8px";
+  kadProfil(box, function () { var D = {}; PFL.forEach(function (d) { D[d[0]] = ctl[d[0]].value.trim(); }); if (blokGK && blokGK.hidden) D.guru_kelas = ""; return { D: D, gambar: gambar }; });
   if (ME.peranan !== "admin") return;
   var a = await Promise.all([sb.from("profil_staf").select("*").order("nama_penuh"), sb.from("senarai_staf").select("id,nama").eq("aktif", true)]);
   var aktif = {}; (a[1].data || []).forEach(function (s) { aktif[s.id] = s.nama; });
@@ -354,6 +355,89 @@ async function tabSaya(box) {
     lihat.appendChild(tbl(["Perkara", "Maklumat"], PFL.map(function (d) { return [d[1], x[d[0]] || "-"]; })));
   }, "Pilih nama");
   c2.appendChild(p[0]); c2.appendChild(p[1]); c2.appendChild(lihat);
+}
+
+// ================= KAD PROFIL =================
+var TEMA_KAD = { "Biru futuristik": ["#050a24", "#1d3a9a", "#4f8bff"], "Merah berani": ["#1c0508", "#a3121c", "#ff5560"], "Emas eksklusif": ["#0d0b05", "#4a3800", "#f5b800"] };
+function muatImej(src) { return new Promise(function (res) { if (!src) return res(null); var i = new Image(); i.onload = function () { res(i); }; i.onerror = function () { res(null); }; i.src = src; }); }
+function baris(x, teks, lebar, maks) {
+  var L = [], s = "";
+  String(teks).split(/\s+/).filter(Boolean).forEach(function (w) {
+    var t = s ? s + " " + w : w;
+    if (x.measureText(t).width > lebar && s) { L.push(s); s = w; } else s = t;
+  });
+  if (s) L.push(s);
+  if (L.length > maks) { L = L.slice(0, maks); L[maks - 1] += "\u2026"; }
+  return L;
+}
+async function lukisKad(D, gambar, tema, tel) {
+  try { await Promise.all([document.fonts.load("700 60px 'Exo 2'"), document.fonts.load("400 30px 'Exo 2'")]); } catch (e) {}
+  var W = 1080, H = 1350, c = document.createElement("canvas"), x = c.getContext("2d"), w = TEMA_KAD[tema]; c.width = W; c.height = H;
+  function font(b, s) { x.font = b + " " + s + "px 'Exo 2', system-ui, sans-serif"; }
+  function tulis(t, px, py, lebar) { x.fillText(t, px, py, lebar); }
+  var g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, w[0]); g.addColorStop(0.55, w[1]); g.addColorStop(1, w[0]); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  x.strokeStyle = "rgba(255,255,255,.07)"; x.lineWidth = 1;
+  for (var i = 0; i <= W; i += 60) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, H); x.stroke(); }
+  for (var j = 0; j <= H; j += 60) { x.beginPath(); x.moveTo(0, j); x.lineTo(W, j); x.stroke(); }
+  x.strokeStyle = w[2]; x.lineWidth = 4; x.strokeRect(30, 30, W - 60, H - 60);
+  ["#d3202a", "#f5b800", "#4f8bff"].forEach(function (k, n) { x.fillStyle = k; x.fillRect(30 + n * (W - 60) / 3, 30, (W - 60) / 3, 14); });
+  var logo = await muatImej(LOGO); if (logo) x.drawImage(logo, 70, 80, 110, 110);
+  x.textAlign = "left"; x.fillStyle = "#fff"; font(700, 40); tulis("HSE MySCHOOL", 205, 132, 800);
+  x.fillStyle = "#cfd8ff"; font(400, 28); tulis(D.nama_sekolah || "SMK Selinsing", 205, 175, 800);
+  var cx = W / 2, cy = 400, r = 170, im = await muatImej(gambar);
+  x.save(); x.shadowColor = w[2]; x.shadowBlur = 60; x.fillStyle = "#f5b800"; x.beginPath(); x.arc(cx, cy, r + 10, 0, 7); x.fill(); x.restore();
+  x.save(); x.beginPath(); x.arc(cx, cy, r, 0, 7); x.clip(); x.fillStyle = w[0]; x.fillRect(cx - r, cy - r, r * 2, r * 2);
+  x.textAlign = "center";
+  if (im) x.drawImage(im, cx - r, cy - r, r * 2, r * 2);
+  else { x.fillStyle = "#fff"; font(700, 160); tulis((D.nama_penuh || "?").charAt(0).toUpperCase(), cx, cy + 56); }
+  x.restore();
+  x.textAlign = "center";
+  var y = 655; x.fillStyle = "#fff"; font(700, 54);
+  baris(x, String(D.nama_penuh || "").toUpperCase(), 920, 2).forEach(function (t) { tulis(t, cx, y, 940); y += 62; });
+  if (D.nama_panggilan) { x.fillStyle = "#f5b800"; font(600, 36); tulis("\u201c" + D.nama_panggilan + "\u201d", cx, y, 900); y += 52; }
+  if (D.jawatan) { x.fillStyle = "#cfd8ff"; font(400, 30); tulis(D.jawatan, cx, y, 900); y += 40; }
+  y += 14;
+  var peranan = String(D.peranan_tugas || "").split(", ").filter(Boolean).map(function (p) { return p === "GURU KELAS" && D.guru_kelas ? p + " : " + D.guru_kelas : p; });
+  peranan.slice(0, 4).forEach(function (p) {
+    font(700, 26); var lw = Math.min(900, x.measureText(p).width + 50);
+    x.fillStyle = "rgba(255,255,255,.12)"; x.fillRect(cx - lw / 2, y - 30, lw, 44);
+    x.fillStyle = "#f5b800"; x.fillRect(cx - lw / 2, y - 30, 6, 44);
+    x.fillStyle = "#fff"; tulis(p, cx, y + 1, lw - 30); y += 54;
+  });
+  y += 20;
+  var th = D.tarikh_mula ? Math.floor((Date.now() - tkh(D.tarikh_mula).getTime()) / 31557600000) : null;
+  var info = [["OPSYEN", D.opsyen], ["SUBJEK DIAJAR", D.subjek], ["PERKHIDMATAN", th === null || th < 0 ? "" : (th < 1 ? "Kurang setahun" : th + " tahun") + " (sejak " + D.tarikh_mula.slice(0, 4) + ")"], ["HUBUNGI", tel ? D.no_tel : ""]].filter(function (a) { return a[1]; });
+  x.textAlign = "left";
+  info.forEach(function (a) {
+    if (y > 1215) return;
+    x.fillStyle = w[2]; font(700, 23); tulis(a[0], 100, y); y += 36;
+    x.fillStyle = "#fff"; font(400, 30); baris(x, a[1], 880, 2).forEach(function (t) { if (y < 1260) { tulis(t, 100, y, 880); y += 38; } }); y += 14;
+  });
+  x.textAlign = "center"; x.fillStyle = "#cfd8ff"; font(600, 24); tulis("PPKI SMK SELINSING" + (D.kod_sekolah ? "  \u00b7  " + D.kod_sekolah : ""), cx, 1292, 960);
+  return c;
+}
+function kadProfil(box, ambil) {
+  var k = el("div", "card"); box.appendChild(k); k.appendChild(el("h2", null, "Kad profil untuk dikongsi"));
+  k.appendChild(el("p", "sub", "Alamat dan waris kecemasan tidak dimasukkan."));
+  var tema = Object.keys(TEMA_KAD)[0], hasil = el("div");
+  var p = pilihan("Tema", "kd_t", Object.keys(TEMA_KAD), tema, function (v) { tema = v; hasil.innerHTML = ""; }); k.appendChild(p[0]); k.appendChild(p[1]);
+  var l = el("label", null, " Paparkan no. telefon saya"), cb = el("input"); cb.type = "checkbox"; cb.style.cssText = "width:auto;vertical-align:middle"; l.insertBefore(cb, l.firstChild); cb.onchange = function () { hasil.innerHTML = ""; }; k.appendChild(l);
+  var b = el("button", "btn", "Jana kad profil"); k.appendChild(b); k.appendChild(hasil);
+  b.onclick = async function () {
+    b.disabled = true; hasil.innerHTML = "";
+    try {
+      var a = ambil(), cv = await lukisKad(a.D, a.gambar, tema, cb.checked);
+      var blob = await new Promise(function (res) { cv.toBlob(res, "image/png"); });
+      var nama = "kad-profil-" + (a.D.nama_panggilan || a.D.nama_penuh || "guru").replace(/[^a-z0-9]+/gi, "-").toLowerCase() + ".png";
+      var url = URL.createObjectURL(blob), img = el("img"); img.src = url; img.alt = "Pratonton kad profil"; img.style.cssText = "width:100%;border-radius:12px;margin-top:12px"; hasil.appendChild(img);
+      var dl = el("button", "btn", "Muat turun"); dl.onclick = function () { var t = document.createElement("a"); t.href = url; t.download = nama; document.body.appendChild(t); t.click(); t.remove(); }; hasil.appendChild(dl);
+      var f = null; try { f = new File([blob], nama, { type: "image/png" }); } catch (e) {}
+      if (f && navigator.canShare && navigator.canShare({ files: [f] })) {
+        var s = el("button", "btn", "Kongsi"); s.onclick = function () { navigator.share({ files: [f] }).catch(function (e) { if (!e || e.name !== "AbortError") toast("Tidak dapat kongsi. Guna Muat turun."); }); }; hasil.appendChild(s);
+      } else hasil.appendChild(el("p", "sub", "Muat turun dahulu, kemudian kongsi daripada galeri."));
+    } catch (e) { toast("Kad tidak dapat dijana"); }
+    b.disabled = false;
+  };
 }
 
 // ================= KALENDAR / DIARI =================
