@@ -283,8 +283,8 @@ function renderApp() {
 }
 
 // ================= PROFIL SAYA =================
-var TUGAS = ["PENYELARAS PENDIDIKAN KHAS", "PENOLONG KANAN PENDIDIKAN KHAS", "GURU KELAS", "GURU PENASIHAT"];
-var PFL = [["nama_penuh", "Nama penuh", "text"], ["nama_panggilan", "Nama panggilan", "text"], ["alamat", "Alamat", "area"], ["no_tel", "No. telefon", "tel"], ["tarikh_mula", "Tarikh mula perkhidmatan", "date"], ["jawatan", "Jawatan / gred", "text"], ["opsyen", "Opsyen / pengkhususan", "text"], ["subjek", "Subjek diajar", "area"], ["peranan_tugas", "Peranan", "peranan"], ["guru_kelas", "Guru kelas", "kelas"], ["nama_sekolah", "Nama sekolah", "text"], ["kod_sekolah", "Kod sekolah", "text"], ["kecemasan_nama", "Waris kecemasan (nama dan hubungan)", "text"], ["kecemasan_tel", "No. telefon waris", "tel"]];
+var TUGAS = ["PENYELARAS PENDIDIKAN KHAS", "PENOLONG KANAN PENDIDIKAN KHAS", "GURU KELAS", "GURU PENASIHAT", "PPM"];
+var PFL = [["nama_penuh", "Nama penuh", "text"], ["nama_panggilan", "Nama panggilan", "text"], ["alamat", "Alamat", "area"], ["no_tel", "No. telefon", "tel"], ["tarikh_mula", "Tarikh mula perkhidmatan", "date"], ["jawatan", "Jawatan / gred", "text"], ["opsyen", "Opsyen / pengkhususan", "text"], ["subjek", "Subjek diajar", "area"], ["peranan_tugas", "Peranan", "peranan"], ["guru_kelas", "Guru kelas", "kelas"], ["kelas_diampu", "Kelas dijaga (PPM)", "kelas"], ["nama_sekolah", "Nama sekolah", "text"], ["kod_sekolah", "Kod sekolah", "text"], ["kecemasan_nama", "Waris kecemasan (nama dan hubungan)", "text"], ["kecemasan_tel", "No. telefon waris", "tel"]];
 function gambarKecil(file) {
   return new Promise(function (res) {
     var r = new FileReader(); r.onerror = function () { res(null); };
@@ -310,7 +310,7 @@ async function tabSaya(box) {
   var fl = el("label", null, "Gambar"), fi = el("input"); fl.setAttribute("for", "pf_g"); fi.id = "pf_g"; fi.type = "file"; fi.accept = "image/*";
   fi.onchange = async function () { if (!fi.files[0]) return; var g = await gambarKecil(fi.files[0]); if (!g) { toast("Gambar tidak dapat dibaca"); return; } gambar = g; lukis(); };
   c.appendChild(fl); c.appendChild(fi);
-  var blokGK;
+  var blokGK, blokPPM;
   function pilihBanyak(d) {
     var w = el("div"), g = el("div", "chips"), set = String(F[d[0]] || "").split(", ").filter(Boolean), ops = (d[2] === "peranan" ? TUGAS : KLS).slice();
     set.forEach(function (x) { if (ops.indexOf(x) < 0) ops.push(x); });
@@ -321,12 +321,14 @@ async function tabSaya(box) {
       ops.forEach(function (x) {
         var on = set.indexOf(x) > -1, b = el("button", "chip", (on ? "\u2713 " : "") + x); b.type = "button"; b.setAttribute("aria-pressed", on);
         if (!on) { b.style.borderColor = "var(--line)"; b.style.background = "var(--bg)"; }
-        b.onclick = function () { if (on) set.splice(set.indexOf(x), 1); else set.push(x); lukisCip(); if (d[0] === "peranan_tugas") blokGK.hidden = set.indexOf("GURU KELAS") < 0; };
+        b.onclick = function () { if (on) set.splice(set.indexOf(x), 1); else set.push(x); lukisCip(); if (d[0] === "peranan_tugas") { blokGK.hidden = set.indexOf("GURU KELAS") < 0; blokPPM.hidden = set.indexOf("PPM") < 0; } };
         g.appendChild(b);
       });
     }
     lukisCip(); c.appendChild(w);
-    if (d[0] === "guru_kelas") { blokGK = w; w.hidden = String(F.peranan_tugas || "").split(", ").indexOf("GURU KELAS") < 0; }
+    var pt = String(F.peranan_tugas || "").split(", ");
+    if (d[0] === "guru_kelas") { blokGK = w; w.hidden = pt.indexOf("GURU KELAS") < 0; }
+    if (d[0] === "kelas_diampu") { blokPPM = w; w.hidden = pt.indexOf("PPM") < 0; }
   }
   PFL.forEach(function (d) {
     if (d[2] === "peranan" || d[2] === "kelas") { pilihBanyak(d); return; }
@@ -338,11 +340,12 @@ async function tabSaya(box) {
     var row = { staf_id: id, gambar: gambar || null, dikemas: new Date().toISOString() };
     PFL.forEach(function (d) { row[d[0]] = ctl[d[0]].value.trim() || null; });
     if (!blokGK || blokGK.hidden) row.guru_kelas = null;
+    if (!blokPPM || blokPPM.hidden) row.kelas_diampu = null;
     sv.disabled = true; var x = await sb.from("profil_staf").upsert(row); sv.disabled = false;
     toast(x.error ? "Gagal menyimpan profil" : "Profil disimpan");
   };
   c.appendChild(el("p", "sub", "Hanya anda boleh menyunting profil ini. Admin boleh melihatnya.")).style.marginTop = "8px";
-  kadProfil(box, function () { var D = {}; PFL.forEach(function (d) { D[d[0]] = ctl[d[0]].value.trim(); }); if (blokGK && blokGK.hidden) D.guru_kelas = ""; return { D: D, gambar: gambar }; });
+  kadProfil(box, function () { var D = {}; PFL.forEach(function (d) { D[d[0]] = ctl[d[0]].value.trim(); }); if (blokGK && blokGK.hidden) D.guru_kelas = ""; if (blokPPM && blokPPM.hidden) D.kelas_diampu = ""; return { D: D, gambar: gambar }; });
   if (ME.peranan !== "admin") return;
   var a = await Promise.all([sb.from("profil_staf").select("*").order("nama_penuh"), sb.from("senarai_staf").select("id,nama").eq("aktif", true)]);
   var aktif = {}; (a[1].data || []).forEach(function (s) { aktif[s.id] = s.nama; });
@@ -397,8 +400,8 @@ async function lukisKad(D, gambar, tema, tel) {
   if (D.nama_panggilan) { x.fillStyle = "#f5b800"; font(600, 36); tulis("\u201c" + D.nama_panggilan + "\u201d", cx, y, 900); y += 52; }
   if (D.jawatan) { x.fillStyle = "#cfd8ff"; font(400, 30); tulis(D.jawatan, cx, y, 900); y += 40; }
   y += 14;
-  var peranan = String(D.peranan_tugas || "").split(", ").filter(Boolean).map(function (p) { return p === "GURU KELAS" && D.guru_kelas ? p + " : " + D.guru_kelas : p; });
-  peranan.slice(0, 4).forEach(function (p) {
+  var peranan = String(D.peranan_tugas || "").split(", ").filter(Boolean).map(function (p) { return p === "GURU KELAS" && D.guru_kelas ? p + " : " + D.guru_kelas : p === "PPM" && D.kelas_diampu ? p + " : " + D.kelas_diampu : p; });
+  peranan.slice(0, 5).forEach(function (p) {
     font(700, 26); var lw = Math.min(900, x.measureText(p).width + 50);
     x.fillStyle = "rgba(255,255,255,.12)"; x.fillRect(cx - lw / 2, y - 30, lw, 44);
     x.fillStyle = "#f5b800"; x.fillRect(cx - lw / 2, y - 30, 6, 44);
