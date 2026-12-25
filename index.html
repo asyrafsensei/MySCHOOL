@@ -1166,8 +1166,8 @@ function sub2(box, subs, st, render) {
 }
 var KUR = { sub: "minit" }, HEMS = { sub: "dis" };
 function tabKurikulum(box) {
-  sub2(box, [["minit", "Minit"], ["ruang", "KVS / PASM / RPI"], ["murid", "Data murid"]], KUR, function (b) {
-    if (KUR.sub === "minit") tabMinit(b, "Kurikulum"); else if (KUR.sub === "ruang") tabRuang(b); else tabProfil(b);
+  sub2(box, [["minit", "Minit"], ["ruang", "RPI / KVS / PASM"], ["murid", "Data murid"]], KUR, function (b) {
+    if (KUR.sub === "minit") tabMinit(b, "Kurikulum"); else if (KUR.sub === "ruang") tabBilik(b); else tabProfil(b);
   });
 }
 function tabHEM(box) {
@@ -1237,7 +1237,7 @@ async function tabRuang(box, ruang) {
   function paparan() {
     body.innerHTML = "";
     var c = el("div", "card"); body.appendChild(c); c.appendChild(el("h2", null, "Ruang " + nama(RU.unit)));
-    var us = pilihan("Pilih ruang", "r_u", RG, RU.unit, function (v) { RU.unit = v; segar(); }); c.appendChild(us[0]); c.appendChild(us[1]);
+    var us = pilihan("Pilih ruang", "r_u", RG, RU.unit, function (v) { RU.unit = v; segar(); }); if (RG.length > 1) { c.appendChild(us[0]); c.appendChild(us[1]); }
     var h = el("h2", null, "Rekod baharu"); h.style.marginTop = "14px"; c.appendChild(h);
     [["tarikh", "Tarikh", "date"], ["tajuk", "Tajuk program atau aktiviti"], ["tempat", "Tempat"], ["masa", "Masa"], ["objektif", "Objektif", null, 70], ["aktiviti", "Aktiviti dilaksanakan", null, 90], ["impak", "Impak atau rumusan", null, 70]].forEach(function (f) {
       var l = el("label", null, f[1]), i = el(f[3] ? "textarea" : "input"); l.setAttribute("for", "r_" + f[0]); i.id = "r_" + f[0]; if (!f[3]) i.type = f[2] || "text"; else i.style.minHeight = f[3] + "px";
@@ -1273,6 +1273,67 @@ async function tabRuang(box, ruang) {
     });
   }
   paparan();
+}
+
+// ================= FAIL RPI / KVS / PASM =================
+var FAIL_KAT = ["Surat menyurat", "Carta Organisasi", "Jadual Kerja", "Borang Calon", "Buku Garis Panduan", "Dokumen Rasmi", "Modul Pentaksir", "Laporan / Aktiviti"];
+var BILIK = { sub: "rpi", kat: {} };
+function tabBilik(box) {
+  sub2(box, [["rpi", "RPI"], ["kvsroti", "KVS ROTI"], ["pasm", "PASM"]], BILIK, function (b) { failRuang(b, BILIK.sub); });
+}
+async function failRuang(box, unit) {
+  box.innerHTML = ""; box.appendChild(el("p", "sub", "Memuatkan..."));
+  var r = await sb.from("dokumen_ruang").select("*").eq("unit", unit).order("tarikh", { ascending: false });
+  if (BILIK.sub !== unit || !box.isConnected) return;
+  box.innerHTML = "";
+  var D = r.data || [], label = { rpi: "RPI", kvsroti: "KVS ROTI", pasm: "PASM" }[unit], kat = BILIK.kat[unit] || FAIL_KAT[0];
+  var c = el("div", "card"); box.appendChild(c); c.appendChild(el("h2", null, "Fail " + label));
+  var g = el("div"); g.style.cssText = "display:grid;grid-template-columns:1fr 1fr;gap:8px"; c.appendChild(g);
+  var isi = el("div"); box.appendChild(isi);
+  FAIL_KAT.forEach(function (k, n) {
+    var jum = D.filter(function (d) { return d.kategori === k; }).length, b = el("button", "btn2", (n + 1) + ". " + k + (jum ? " (" + jum + ")" : ""));
+    b.style.cssText = "text-align:left;min-height:56px" + (k === kat ? ";background:var(--ac);color:var(--bg)" : "");
+    b.setAttribute("aria-pressed", k === kat); b.onclick = function () { BILIK.kat[unit] = k; failRuang(box, unit); }; g.appendChild(b);
+  });
+  function borangLaporan() { if (kat !== FAIL_KAT[7]) return; var w = el("div"); isi.appendChild(w); tabRuang(w, [[unit, label]]); }
+  if (r.error) { borangLaporan(); isi.appendChild(el("p", "err", "Tidak dapat memuatkan fail: " + r.error.message + ". Pastikan SQL 10 sudah dijalankan.")); return; }
+  var f = el("div", "card"); isi.appendChild(f); f.appendChild(el("h2", null, kat));
+  function medan(id, t, type) { var l = el("label", null, t), i = el("input"); l.setAttribute("for", id); i.id = id; i.type = type; f.appendChild(l); f.appendChild(i); return i; }
+  var tj = medan("dk_j", "Tajuk dokumen", "text"), tk = medan("dk_t", "Tarikh", "date"), fi = medan("dk_f", "Fail (PDF, Word, Excel atau gambar, maksimum 10 MB)", "file");
+  tk.value = ymd(new Date()); fi.accept = ".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,image/*";
+  var sv = el("button", "btn", "Masukkan fail"); f.appendChild(sv);
+  sv.onclick = async function () {
+    var x = fi.files[0];
+    if (!tj.value.trim() || !x) { toast("Isi tajuk dan pilih fail"); return; }
+    if (x.size > 10485760) { toast("Fail melebihi 10 MB"); return; }
+    sv.disabled = true; sv.textContent = "Memuat naik...";
+    var p = ME.id + "/" + Date.now() + "-" + x.name.replace(/[^a-z0-9._-]+/gi, "_");
+    var up = await sb.storage.from("dokumen").upload(p, x);
+    if (up.error) { toast("Gagal memuat naik: " + up.error.message); sv.disabled = false; sv.textContent = "Masukkan fail"; return; }
+    var s = await sb.from("dokumen_ruang").insert({ unit: unit, kategori: kat, tajuk: tj.value.trim(), tarikh: tk.value || ymd(new Date()), nama_fail: x.name, laluan: p, oleh: ME.id });
+    if (s.error) { await sb.storage.from("dokumen").remove([p]); toast("Gagal menyimpan: " + s.error.message); sv.disabled = false; sv.textContent = "Masukkan fail"; return; }
+    toast("Fail disimpan"); failRuang(box, unit);
+  };
+  var s = el("div", "card"); isi.appendChild(s);
+  var L = D.filter(function (d) { return d.kategori === kat; }); s.appendChild(el("h2", null, "Senarai fail (" + L.length + ")"));
+  if (!L.length) s.appendChild(el("p", "sub", "Belum ada fail."));
+  L.forEach(function (d) {
+    var q = el("div", "row"), n = el("div", "nm"), act = el("div", "act"); n.appendChild(el("b", null, d.tajuk)); n.appendChild(el("small", null, d.tarikh + " \u00b7 " + d.nama_fail)); q.appendChild(n);
+    var m = el("button", "btn2", "Muat turun"); m.onclick = async function () {
+      var u = await sb.storage.from("dokumen").createSignedUrl(d.laluan, 600, { download: d.nama_fail });
+      if (u.error) { toast("Fail tidak dapat dibuka"); return; }
+      var a = document.createElement("a"); a.href = u.data.signedUrl; document.body.appendChild(a); a.click(); a.remove();
+    }; act.appendChild(m);
+    if (d.oleh === ME.id || ME.peranan === "admin") {
+      var h = el("button", "btn2 no", "Padam"), y = 0; h.onclick = async function () {
+        if (!y) { y = 1; h.textContent = "Pasti?"; setTimeout(function () { y = 0; h.textContent = "Padam"; }, 4000); return; }
+        var st = await sb.storage.from("dokumen").remove([d.laluan]); if (st.error) { toast("Gagal memadam"); return; }
+        var z = await sb.from("dokumen_ruang").delete().eq("id", d.id); if (z.error) { toast("Gagal memadam"); return; } failRuang(box, unit);
+      }; act.appendChild(h);
+    }
+    q.appendChild(act); s.appendChild(q);
+  });
+  borangLaporan();
 }
 
 // ================= HEM: DISIPLIN DAN KEBAJIKAN =================
