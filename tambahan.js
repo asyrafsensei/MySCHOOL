@@ -95,6 +95,7 @@ async function tabJadual(box) {
     "body.ms .btn{border-radius:99px}",
     /* bar bawah (telefon) */
     "body.ms #app>nav{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:8;margin:0;padding:7px;gap:4px;border-radius:28px;background:#7c62c9;box-shadow:0 10px 28px rgba(60,35,130,.35)}",
+    "body.ms #app>nav{scrollbar-width:none}body.ms #app>nav::-webkit-scrollbar{display:none}",
     "body.ms #app>nav button{flex:0 0 auto;border:0;background:transparent;color:#fff;border-radius:20px;font-size:13px;box-shadow:none}",
     "body.ms #app>nav button[aria-selected=true]{background:#fff;color:#4a3394;font-weight:700}",
     "body.ms .toast{bottom:90px}.ms-av{display:none}",
@@ -142,7 +143,13 @@ async function tabJadual(box) {
     if (!box.isConnected) return;
     var jam = new Date().getHours(), salam = jam < 12 ? "Selamat pagi" : jam < 14 ? "Selamat tengah hari" : jam < 19 ? "Selamat petang" : "Selamat malam";
     var h = el("div", "ms-hero"), g = el("div", "ms-pintas");
-    h.appendChild(el("h2", null, salam + ", " + ME.nama + "! 👋"));
+    var tajuk = el("h2", null, salam + "! 👋"); h.appendChild(tajuk);
+    var id = ME.id, nama = ME.nama, ppm = ME.peranan === "ppm";
+    sb.from("profil_staf").select("nama_panggilan").eq("staf_id", id).maybeSingle().then(function (r) {
+      var n = ((r.data && r.data.nama_panggilan) || "").trim();
+      if (n && !ppm && !/^(cikgu|cg|en|encik|pn|puan|ustaz|ustazah)\b/i.test(n)) n = "Cikgu " + n;
+      tajuk.textContent = salam + ", " + (n || nama) + "! 👋";
+    });
     h.appendChild(el("p", null, "PPKI SMK Selinsing. Apa yang anda mahu buat hari ini?"));
     function butang(t, fnk) { var b = el("button", null, t); b.onclick = fnk; g.appendChild(b); }
     function pautan(t, u) { var a = el("a", null, t); a.href = u; a.target = "_blank"; a.rel = "noopener"; g.appendChild(a); }
