@@ -83,3 +83,73 @@ async function tabJadual(box) {
     q.appendChild(act); c.appendChild(q);
   });
 }
+
+// ===== Gaya dashboard baharu =====
+(function () {
+  var s = document.createElement("style");
+  s.textContent = [
+    "body.ms{--bg:#efe9fb;--card:#fff;--ink:#2a1f52;--mut:#6b6193;--line:#e2daf5;--ac:#6d4fc4;--ac2:#8b6fe0;background:linear-gradient(160deg,#e9defa,#f8eef4) fixed}",
+    "@media(prefers-color-scheme:dark){body.ms{--bg:#171229;--card:#221b3d;--ink:#eee9ff;--mut:#b0a6d6;--line:#3a3062;--ac:#b9a2ff;--ac2:#cbbaff;background:#171229}}",
+    "body.ms .hdr{display:none}body.ms main{padding-bottom:110px}",
+    "body.ms .card{border:0;border-radius:20px;padding-left:14px;background:var(--card);box-shadow:0 8px 24px rgba(80,50,160,.10)}body.ms .card::before{display:none}",
+    "body.ms .btn{border-radius:99px}",
+    /* bar bawah (telefon) */
+    "body.ms #app>nav{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:8;margin:0;padding:7px;gap:4px;border-radius:28px;background:#7c62c9;box-shadow:0 10px 28px rgba(60,35,130,.35)}",
+    "body.ms #app>nav button{flex:0 0 auto;border:0;background:transparent;color:#fff;border-radius:20px;font-size:13px;box-shadow:none}",
+    "body.ms #app>nav button[aria-selected=true]{background:#fff;color:#4a3394;font-weight:700}",
+    "body.ms .toast{bottom:90px}.ms-av{display:none}",
+    /* sidebar (skrin lebar) */
+    "@media(min-width:820px){body.ms main{max-width:1040px;padding-left:240px;padding-bottom:40px;position:relative}",
+    "body.ms #app>nav{position:absolute;left:14px;right:auto;top:16px;bottom:auto;width:208px;flex-direction:column;padding:14px 10px;border-radius:24px;overflow:visible}",
+    "body.ms #app>nav button{text-align:left;font-size:15px}.ms-av{display:block;text-align:center;color:#fff;font-weight:700;margin:4px 0 10px}}",
+    ".ms-av b{display:flex;align-items:center;justify-content:center;width:72px;height:72px;margin:0 auto 6px;border-radius:50%;background:#9d86e0;border:4px solid #fff;font-size:24px}",
+    ".ms-hero{border-radius:24px;padding:18px;margin-bottom:12px;background:linear-gradient(120deg,#c7b2f0,#dccbf7);color:#2a1f52;box-shadow:0 10px 26px rgba(80,50,160,.18)}",
+    ".ms-hero h2{font-size:21px;margin:0 0 4px}.ms-hero p{margin:0 0 12px}",
+    ".ms-pintas{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ms-pintas button,.ms-pintas a{min-height:46px;display:flex;align-items:center;justify-content:center;border:0;border-radius:99px;background:#fff;color:#4a3394;font-family:inherit;font-weight:700;font-size:14px;text-decoration:none}",
+    ".ms-pintas button:first-child{background:#6d4fc4;color:#fff}",
+    "body.ms .sg{grid-template-columns:repeat(2,1fr)}@media(min-width:560px){body.ms .sg{grid-template-columns:repeat(3,1fr)}}",
+    "body.ms .sg div{border:0;border-radius:18px;text-align:left;padding:14px;color:#2a1f52}body.ms .sg b{font-size:26px;color:#2a1f52}body.ms .sg span{color:#554a80}",
+    "body.ms .sg div:nth-child(4n+1){background:#e8defa}body.ms .sg div:nth-child(4n+2){background:#fadde0}body.ms .sg div:nth-child(4n+3){background:#fdeec8}body.ms .sg div:nth-child(4n+4){background:#dee7fb}",
+    "body.ms .bars div{background:var(--ac2);border-radius:8px 8px 0 0}"
+  ].join("");
+  document.head.appendChild(s);
+
+  var IKON = { Profil: "👤", Dashboard: "🏠", "Retan harian": "📝", Kalendar: "📅", Kurikulum: "📚", HEM: "🤝", Kokurikulum: "🏅", Kewangan: "💰", Murid: "🎒", Staf: "👥" };
+
+  var renderAsal = renderApp;
+  renderApp = function () {
+    renderAsal();
+    document.body.classList.add("ms");
+    var nav = app.querySelector(":scope > nav"); if (!nav) return;
+    var aktif;
+    Array.prototype.forEach.call(nav.children, function (b) {
+      b.textContent = (IKON[b.textContent] || "") + " " + b.textContent;
+      if (b.getAttribute("aria-selected") === "true") aktif = b;
+    });
+    var av = el("div", "ms-av"), p = ME.nama.trim().split(/\s+/);
+    av.appendChild(el("b", null, (p[0][0] + (p[1] ? p[1][0] : "")).toUpperCase()));
+    av.appendChild(el("span", null, "HSE MySCHOOL"));
+    nav.insertBefore(av, nav.firstChild);
+    if (aktif) nav.scrollLeft = aktif.offsetLeft - 60;
+  };
+
+  var loginAsal = showLogin;
+  showLogin = function (i) { document.body.classList.remove("ms"); return loginAsal(i); };
+
+  var dashAsal = tabDashboard;
+  tabDashboard = async function (box) {
+    await dashAsal(box);
+    if (!box.isConnected) return;
+    var jam = new Date().getHours(), salam = jam < 12 ? "Selamat pagi" : jam < 14 ? "Selamat tengah hari" : jam < 19 ? "Selamat petang" : "Selamat malam";
+    var h = el("div", "ms-hero"), g = el("div", "ms-pintas");
+    h.appendChild(el("h2", null, salam + ", " + ME.nama + "! 👋"));
+    h.appendChild(el("p", null, "PPKI SMK Selinsing. Apa yang anda mahu buat hari ini?"));
+    function butang(t, fnk) { var b = el("button", null, t); b.onclick = fnk; g.appendChild(b); }
+    function pautan(t, u) { var a = el("a", null, t); a.href = u; a.target = "_blank"; a.rel = "noopener"; g.appendChild(a); }
+    butang("📝 Isi retan", function () { TAB = "retan"; renderApp(); });
+    butang("🗓️ Jadual waktu", function () { TAB = "kurikulum"; KUR.sub = "jadual"; renderApp(); });
+    pautan("📘 Buka RPH", PAUTAN_RPH);
+    pautan("📋 Buka PASM", PAUTAN_PASM);
+    h.appendChild(g); box.insertBefore(h, box.firstChild);
+  };
+})();
