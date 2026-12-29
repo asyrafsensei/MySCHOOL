@@ -99,6 +99,21 @@ nav button[aria-selected=true]{background:linear-gradient(135deg,var(--ac),var(-
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--gold);box-shadow:0 0 0 4px rgba(245,184,0,.25)}
 .chead{display:flex;align-items:center;gap:12px;border-bottom:3px double #1d3a9a;padding-bottom:10px;margin-bottom:14px;font-family:Georgia,"Times New Roman",serif}
 .chead img{border-radius:50%}.chead .t1{font-weight:700;font-size:15px;color:#0a1236}.chead .t2{font-size:12px;color:#444}
+#app:has(.hdr.besar){position:relative;isolation:isolate}
+#app:has(.hdr.besar)::before,#app:has(.hdr.besar)::after{content:"";position:absolute;z-index:-1;border-radius:50%}
+#app:has(.hdr.besar)::before{width:150px;height:150px;top:190px;right:-4px;background:#d3202a}
+#app:has(.hdr.besar)::after{width:120px;height:120px;top:520px;left:-6px;background:#f5b800}
+.hdr.besar{clip-path:polygon(0 0,100% 0,100% 88%,0 100%);padding-bottom:44px}
+.hdr.besar~.card{background:rgba(255,255,255,.55);border:1px solid #fff;border-radius:28px;
+  padding:20px;box-shadow:0 24px 50px rgba(13,30,110,.22);
+  -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+.hdr.besar~.card::before{display:none}
+.hdr.besar~.card input,.hdr.besar~.card select{background:transparent;border:0;
+  border-bottom:2px solid var(--line);border-radius:0;padding:10px 2px}
+.hdr.besar~.card input:focus,.hdr.besar~.card select:focus{outline:none;box-shadow:none;border-bottom-color:var(--gold)}
+.hdr.besar~.card .btn,.hdr.besar~.card .btn2{border-radius:40px}
+@media (prefers-color-scheme:dark){
+  .hdr.besar~.card{background:rgba(16,26,64,.6);border-color:rgba(255,255,255,.18)}}
 </style>
 </head>
 <body>
