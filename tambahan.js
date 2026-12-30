@@ -160,3 +160,17 @@ async function tabJadual(box) {
     h.appendChild(g); box.insertBefore(h, box.firstChild);
   };
 })();
+// Kira Admin sebagai guru (akses Admin tidak berubah)
+(function () {
+  function masukkanAdmin(asal) {
+    return async function () {
+      var r = await asal();
+      (r.staf || []).forEach(function (s) {
+        if (s.peranan === "admin") s.peranan = "guru";
+      });
+      return r;
+    };
+  }
+  muatRef = masukkanAdmin(muatRef);
+  muatKoko = masukkanAdmin(muatKoko);
+})();
