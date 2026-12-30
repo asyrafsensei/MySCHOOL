@@ -60,6 +60,19 @@
         d.text(s, 20, y); y += 6;
       });
     });
+    // Ruang tandatangan guru bertugas
+    var nama = (teks.match(/^GURU BERTUGAS : (.*)$/m) || [])[1];
+    if (y > 240) { d.addPage(); y = 20; }
+    y += 8;
+    d.setFont("helvetica", "normal");
+    d.text("Disediakan oleh,", 20, y);
+    y += 20;
+    d.line(20, y, 90, y);
+    y += 6;
+    d.text("Guru Bertugas", 20, y);
+    y += 6;
+    d.splitTextToSize("Nama: " + (nama && nama !== "-" ? nama : ""), 170).forEach(function (s) { d.text(s, 20, y); y += 6; });
+    d.text("Tarikh:", 20, y);
     d.save("retan-PPKI-" + t + ".pdf");
   }
 
