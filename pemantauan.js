@@ -146,7 +146,7 @@
 
   var VIEW = {
     ov: function () {
-      var j = P.prog, R = ringkas(j), c = kad("Kesiapan " + LBL[j]);
+      var j = P.prog, R = ringkas(j), c = kad("Status " + LBL[j]);
       meter(c, "Kategori fail", R.kat, FAIL_KAT.length);
       if (j !== "kvsroti") meter(c, "Fail murid", R.fail, R.M.length);
       var b = el("button", "btn", "Laporan " + LBL[j] + " (PDF)"); b.onclick = laporan; box.appendChild(b);
